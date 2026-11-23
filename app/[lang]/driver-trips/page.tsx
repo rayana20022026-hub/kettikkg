@@ -1,0 +1,102 @@
+import { redirect, notFound } from "next/navigation";
+import { hasLocale } from "@/app/[lang]/dictionaries-shared";
+import { getSession } from "@/lib/session";
+import { prisma } from "@/lib/prisma";
+import { ConfirmBookingButton } from "@/components/ConfirmBookingButton";
+import { LocalDriverTrips } from "@/components/LocalDriverTrips";
+import type { Prisma } from "@prisma/client";
+
+export const instant = false;
+
+type DriverTripRow = Prisma.TripGetPayload<{
+  include: {
+    bookings: {
+      include: { passenger: true };
+      orderBy: { createdAt: "desc" };
+    };
+  };
+}>;
+
+export default async function DriverTripsPage({ params }: { params: Promise<{ lang: string }> }) {
+  const { lang } = await params;
+  if (!hasLocale(lang)) notFound();
+  const copy = lang === "kg"
+    ? { title: "Менин сапарларым", empty: "Сапарлар азырынча жок.", seats: "орун", noBookings: "Брондоо жок", paid: "Төлөм жөнөтүлдү" }
+    : lang === "ru"
+      ? { title: "Мои поездки", empty: "Поездок пока нет.", seats: "мест", noBookings: "Бронирований пока нет", paid: "Оплата отправлена" }
+      : { title: "My trips", empty: "You haven't created any trips yet.", seats: "seats", noBookings: "No bookings yet", paid: "Payment submitted" };
+  const statusLabel = (status: string) => {
+    const labels = {
+      kg: { ACTIVE: "Активдүү", COMPLETED: "Аяктады", CANCELLED: "Жокко чыгарылды", WAITING_CONFIRMATION: "Ырастоону күтүүдө", CONFIRMED: "Ырасталды" },
+      ru: { ACTIVE: "Активна", COMPLETED: "Завершена", CANCELLED: "Отменена", WAITING_CONFIRMATION: "Ожидает подтверждения", CONFIRMED: "Подтверждена" },
+      en: { ACTIVE: "Active", COMPLETED: "Completed", CANCELLED: "Cancelled", WAITING_CONFIRMATION: "Awaiting confirmation", CONFIRMED: "Confirmed" },
+    }[lang];
+    return labels[status as keyof typeof labels] || status;
+  };
+  const session = await getSession();
+  if (session && session.role !== "DRIVER") redirect(`/${lang}`);
+  let trips: DriverTripRow[] = [];
+  try {
+    trips = await prisma.trip.findMany({
+      where: { driverId: session?.userId ?? "__none__" },
+      include: {
+        bookings: {
+          include: { passenger: true },
+          orderBy: { createdAt: "desc" },
+        },
+      },
+      orderBy: [{ date: "desc" }, { departureTime: "desc" }],
+    });
+  } catch {
+    trips = [];
+  }
+
+  return (
+    <main className="min-h-[calc(100vh-64px)] px-4 py-10">
+      <div className="mx-auto max-w-5xl">
+        <h1 className="text-2xl font-bold">{copy.title}</h1>
+        <LocalDriverTrips locale={lang} />
+        {trips.length === 0 ? (
+          <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-8 text-center text-slate-500">
+            {copy.empty}
+          </div>
+        ) : (
+          <div className="mt-6 space-y-5">
+            {trips.map((trip) => (
+              <section key={trip.id} className="rounded-2xl border border-slate-200 bg-white p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-lg font-bold">{trip.fromCity} → {trip.toCity}</h2>
+                    <p className="text-sm text-slate-500">{trip.date} · {trip.departureTime} · {trip.availableSeats}/{trip.totalSeats} {copy.seats}</p>
+                  </div>
+                  <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold">{statusLabel(trip.status)}</span>
+                </div>
+                <div className="mt-4 space-y-3">
+                  {trip.bookings.length === 0 ? (
+                    <p className="text-sm text-slate-500">{copy.noBookings}</p>
+                  ) : trip.bookings.map((booking) => (
+                    <div key={booking.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F8F7F4] p-4">
+                      <div>
+                        <p className="font-semibold">{booking.passenger.fullName}</p>
+                        <p className="text-sm text-slate-500">{booking.passenger.phone} · {booking.totalPrice} сом · {booking.ticketCode}</p>
+                        <p className="mt-1 text-xs font-semibold">{booking.status === "WAITING_CONFIRMATION" ? copy.paid : statusLabel(booking.status)}</p>
+                      </div>
+                      {booking.status === "WAITING_CONFIRMATION" && (
+                        <ConfirmBookingButton
+                          bookingId={booking.id}
+                          lang={lang}
+                          ticketCode={booking.ticketCode}
+                          totalPrice={booking.totalPrice}
+                        />
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+        )}
+      </div>
+    </main>
+  );
+}
