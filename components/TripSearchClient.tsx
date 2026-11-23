@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Locale } from "@/app/[lang]/dictionaries-shared";
 import { payForTrip } from "@/lib/actions/trips";
+import { useTrips } from "./LocaleProvider";
 import { SeatMap, type SeatMapMode } from "./SeatMap";
 
 export type PublicTrip = {
@@ -127,6 +128,7 @@ export function TripSearchClient({
   listingOnly?: boolean;
 }) {
   const router = useRouter();
+  const { trips: storedTrips, tickets, saveTickets, hasLocalSession } = useTrips();
   const t = uiCopy[locale];
   const [from, setFrom] = useState(initialFrom);
   const [to, setTo] = useState(initialTo);
@@ -140,38 +142,40 @@ export function TripSearchClient({
   const [type, setType] = useState<"PASSENGER" | "PARCEL">(initialType);
   const [selected, setSelected] = useState<PublicTrip | null>(null);
   const [selectedSeats, setSelectedSeats] = useState<number[]>([]);
-  const [localTrips] = useState<PublicTrip[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const saved = JSON.parse(localStorage.getItem("gettik-trips") || "[]") as Array<Record<string, unknown>>;
-      return saved.map((trip, index) => ({
-        id: String(trip.id || `local-${index}`),
-        fromCity: String(trip.fromCity || ""),
-        toCity: String(trip.toCity || ""),
-        date: String(trip.date || ""),
-        departureTime: String(trip.departureTime || ""),
-        availableSeats: Number(trip.totalSeats || trip.availableSeats || 4),
-        price: Number(trip.price || 0),
-        parcelPrice: Number(trip.parcelPrice || 0),
-        pickupPoint: String(trip.pickupPoint || "Батыш автобекети"),
-        vehicleType: String(trip.vehicleType || "Седан"),
-        seatMap: String(trip.seatMap || "SEDAN") as SeatMapMode,
-        urgent: Boolean(trip.urgent),
-        occupiedSeats: [],
-        driver: {
-          id: "local",
-          fullName: "Айдоочу",
-          phone: "+996",
-          carModel: String(trip.vehicleType || "Унаа"),
-          carNumber: "—",
-          paymentDetails: "МБанк / О!Деньги",
-          verified: false,
-          rating: 5,
-        },
-      }));
-    } catch {
-      return [];
-    }
+  const localTrips: PublicTrip[] = storedTrips.map((trip) => {
+    const occupiedSeats = tickets
+      .filter((ticket) => ticket.tripId === trip.id)
+      .flatMap((ticket) => ticket.seats || []);
+    const pendingSeats = tickets
+      .filter((ticket) => ticket.tripId === trip.id && ticket.status === "WAITING_CONFIRMATION")
+      .reduce((count, ticket) => count + (ticket.seats?.length || 0), 0);
+    return {
+      id: trip.id,
+      fromCity: trip.fromCity,
+      toCity: trip.toCity,
+      date: trip.date,
+      departureTime: trip.departureTime,
+      availableSeats: Math.max(0, Number(trip.availableSeats ?? trip.totalSeats ?? 4) - pendingSeats),
+      price: trip.price,
+      parcelPrice: Number(trip.parcelPrice ?? Math.ceil(trip.price * 0.7)),
+      pickupPoint: trip.pickupPoint || "Батыш автобекети",
+      vehicleType: trip.vehicleType || "Седан",
+      seatMap: trip.seatMap === "MINIVAN" || trip.seatMap === "SPRINTER" || trip.seatMap === "BUS"
+        ? trip.seatMap
+        : "SEDAN",
+      urgent: Boolean(trip.urgent),
+      occupiedSeats,
+      driver: {
+        id: "local",
+        fullName: "Айдоочу",
+        phone: "+996",
+        carModel: trip.vehicleType || "Унаа",
+        carNumber: "—",
+        paymentDetails: "МБанк / О!Деньги",
+        verified: false,
+        rating: 5,
+      },
+    };
   });
   const cities = ["Бишкек", "Нарын", "Ош", "Жалал-Абад", "Каракол", "Талас", "Баткен", "Чолпон-Ата", "Балыкчы", "Кочкор"];
   const allTrips = [
@@ -256,6 +260,23 @@ export function TripSearchClient({
   function openBooking(trip: PublicTrip) {
     setSelected(trip);
     setSelectedSeats([]);
+  }
+
+  function submitLocalBooking(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selected || selectedSeats.length !== seatsNeeded) return;
+    saveTickets([...tickets, {
+      tripId: selected.id,
+      ticketCode: `GTK-${Date.now().toString(36).slice(-8).toUpperCase()}`,
+      totalPrice: unitPrice * selectedSeats.length,
+      route: `${selected.fromCity}-${selected.toCity}`,
+      seats: selectedSeats,
+      type,
+      status: "WAITING_CONFIRMATION",
+      createdAt: new Date().toISOString(),
+    }]);
+    setSelected(null);
+    router.push(`/${locale}/my-tickets`);
   }
 
   function toggleSeat(seat: number) {
@@ -391,7 +412,7 @@ export function TripSearchClient({
                   </div>
                   <div className="mt-4 rounded-xl bg-[var(--soft)] p-3 text-sm">
                     <p><span className="text-[var(--muted)]">{t.pickup}:</span> <b>{trip.pickupPoint}</b></p>
-                    <p className="mt-1"><span className="text-[var(--muted)]">{t.vehicle}:</span> <b>{vehicleName(trip.vehicleType, locale)} · {trip.driver.carModel}</b></p>
+                    <p className="mt-1"><span className="text-[var(--muted)]">{t.vehicle}:</span> <b>{vehicleName(trip.vehicleType, locale)} · {trip.driver.carModel || trip.vehicleType}</b></p>
                     <p className="mt-2 text-xs text-[var(--muted)]">{vehicleSummary(trip.seatMap, locale)}</p>
                   </div>
                   <div className="mt-4 flex items-center justify-between">
@@ -436,28 +457,20 @@ export function TripSearchClient({
               </div>
               <p className="text-xl font-bold text-[#6D28D9]">{unitPrice * selectedSeats.length} сом</p>
             </div>
-            {isAuthenticated ? (
-              <form action={payForTrip} onSubmit={() => {
-                if (!selected.id.startsWith("demo-") && !selected.id.startsWith("local-")) return;
-                const tickets = JSON.parse(localStorage.getItem("gettik-tickets") || "[]") as unknown[];
-                tickets.push({
-                  tripId: selected.id,
-                  ticketCode: `GTK-${Date.now().toString(36).slice(-8).toUpperCase()}`,
-                  totalPrice: unitPrice * selectedSeats.length,
-                  route: `${selected.fromCity}-${selected.toCity}`,
-                  seats: selectedSeats,
-                  type,
-                  status: "WAITING_CONFIRMATION",
-                  createdAt: new Date().toISOString(),
-                });
-                localStorage.setItem("gettik-tickets", JSON.stringify(tickets));
-              }} className="mt-4">
+            {isAuthenticated && !selected.id.startsWith("demo-") && !selected.id.startsWith("local-") ? (
+              <form action={payForTrip} className="mt-4">
                 <input type="hidden" name="tripId" value={selected.id} />
                 <input type="hidden" name="lang" value={locale} />
                 <input type="hidden" name="seatNumbers" value={JSON.stringify(selectedSeats)} />
                 <input type="hidden" name="bookingType" value={type} />
                 <button disabled={selectedSeats.length !== seatsNeeded} className="w-full rounded-xl bg-[#7C3AED] py-3 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">
                   {t.submitBooking} · {selected.driver.paymentDetails || "—"}
+                </button>
+              </form>
+            ) : (selected.id.startsWith("demo-") || selected.id.startsWith("local-")) && (isAuthenticated || hasLocalSession) ? (
+              <form onSubmit={submitLocalBooking} className="mt-4">
+                <button disabled={selectedSeats.length !== seatsNeeded} className="w-full rounded-xl bg-[#7C3AED] py-3 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">
+                  {t.submitBooking}
                 </button>
               </form>
             ) : (

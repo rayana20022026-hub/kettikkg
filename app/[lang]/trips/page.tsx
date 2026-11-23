@@ -54,7 +54,9 @@ export default async function TripsPage({
   const sp = await searchParams;
   const fromQ = typeof sp?.from === "string" ? sp.from : "";
   const toQ = typeof sp?.to === "string" ? sp.to : "";
-  const dateQ = typeof sp?.date === "string" ? sp.date : "";
+  const dateQ = typeof sp?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.date)
+    ? sp.date
+    : "";
   const typeQ = sp?.type === "PARCEL" ? "PARCEL" : "PASSENGER";
   const seatsQ = typeof sp?.seats === "string" && /^\d+$/.test(sp.seats)
     ? Math.max(1, Math.min(35, Number(sp.seats)))
@@ -69,9 +71,9 @@ export default async function TripsPage({
       where: {
         status: "ACTIVE",
         availableSeats: { gt: 0 },
-        date: { gte: todayIso },
-        ...(fromQ ? { fromCity: { contains: fromQ, mode: "insensitive" } } : {}),
-        ...(toQ ? { toCity: { contains: toQ, mode: "insensitive" } } : {}),
+        date: dateQ ? { equals: dateQ } : { gte: todayIso },
+        ...(fromQ ? { fromCity: { equals: fromQ, mode: "insensitive" } } : {}),
+        ...(toQ ? { toCity: { equals: toQ, mode: "insensitive" } } : {}),
       },
       include: { driver: true, bookings: { where: { status: { in: ["WAITING_CONFIRMATION", "CONFIRMED"] } }, select: { seatNumbers: true, status: true } } },
       orderBy: [{ date: "asc" }, { departureTime: "asc" }],

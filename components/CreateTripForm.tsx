@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createTrip } from "@/lib/actions/trips";
 import { SeatMap, type SeatMapMode } from "./SeatMap";
+import { useTrips } from "./LocaleProvider";
 import type { Locale } from "@/app/[lang]/dictionaries-shared";
 
 const translations = {
@@ -63,6 +64,7 @@ export function CreateTripForm({
   error: string;
 }) {
   const router = useRouter();
+  const { trips, saveTrips } = useTrips();
   const [mode, setMode] = useState<SeatMapMode>("SEDAN");
   const [localError, setLocalError] = useState(false);
   const t = translations[lang];
@@ -93,25 +95,21 @@ export function CreateTripForm({
             router.push(`/${lang}/auth?mode=register&role=DRIVER&next=driver-onboarding`);
             return;
           }
-          const savedTrips = JSON.parse(localStorage.getItem("gettik-trips") || "[]") as unknown;
-          if (!Array.isArray(savedTrips)) throw new Error("Invalid saved trips");
-          savedTrips.push({
+          saveTrips([...trips, {
             id: `local-${Date.now()}`,
-            fromCity: data.get("fromCity"),
-            toCity: data.get("toCity"),
-            date: data.get("date"),
-            departureTime: data.get("departureTime"),
-            vehicleType: data.get("vehicleType"),
+            fromCity: String(data.get("fromCity") || ""),
+            toCity: String(data.get("toCity") || ""),
+            date: String(data.get("date") || ""),
+            departureTime: String(data.get("departureTime") || ""),
+            vehicleType: String(data.get("vehicleType") || "Седан"),
             seatMap: mode,
             totalSeats: seatCount,
             availableSeats: seatCount,
             price: Number(data.get("price")),
             parcelPrice: Number(data.get("parcelPrice")),
-            pickupPoint: data.get("pickupPoint"),
+            pickupPoint: String(data.get("pickupPoint") || ""),
             urgent: data.get("urgent") === "on",
-            createdAt: new Date().toISOString(),
-          });
-          localStorage.setItem("gettik-trips", JSON.stringify(savedTrips));
+          }]);
           router.push(`/${lang}/driver-trips`);
         } catch {
           setLocalError(true);

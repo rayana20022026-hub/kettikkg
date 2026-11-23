@@ -1,33 +1,15 @@
 "use client";
 
-import { useState } from "react";
 import type { Locale } from "@/app/[lang]/dictionaries-shared";
-
-type LocalTicket = {
-  tripId?: string;
-  ticketCode?: string;
-  route?: string;
-  seats?: number[];
-  type?: "PASSENGER" | "PARCEL";
-  status?: "WAITING_CONFIRMATION" | "CONFIRMED";
-  createdAt?: string;
-};
+import { useTrips } from "./LocaleProvider";
 
 export function LocalTickets({ locale }: { locale: Locale }) {
+  const { tickets } = useTrips();
   const t = {
     kg: { confirmed: "Ырасталды", waiting: "Ырастоону күтүүдө", route: "Сапар", seat: "Орун", parcel: "Посылка", passenger: "Жүргүнчү", code: "Билет коду" },
     ru: { confirmed: "Подтверждено", waiting: "Ожидает подтверждения", route: "Поездка", seat: "Место", parcel: "Посылка", passenger: "Пассажир", code: "Код билета" },
     en: { confirmed: "Confirmed", waiting: "Awaiting confirmation", route: "Trip", seat: "Seat", parcel: "Parcel", passenger: "Passenger", code: "Ticket code" },
   }[locale];
-  const [tickets] = useState<LocalTicket[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      return JSON.parse(localStorage.getItem("gettik-tickets") || "[]");
-    } catch {
-      return [];
-    }
-  });
-
   if (tickets.length === 0) return null;
 
   return (

@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, useSyncExternalStore, useTransition } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { IconClose, IconMenu } from "./icons";
 import { Logo } from "./Logo";
-import { useLocale } from "./LocaleProvider";
+import { useLanguage, useTheme } from "./LocaleProvider";
 import type { Locale } from "@/app/[lang]/dictionaries-shared";
 import { logout } from "@/lib/actions/auth";
 
@@ -26,15 +26,6 @@ const labels = {
   en: { home: "Home", trips: "Trips", route: "Route", about: "About us", profile: "Profile", signIn: "Sign in / Register", signOut: "Sign out", driver: "Driver", passenger: "Passenger", theme: "Change theme", menu: "Menu", closeMenu: "Close menu", languages: "Choose language" },
 };
 
-function subscribeTheme(onChange: () => void) {
-  document.addEventListener("gettik-theme-change", onChange);
-  return () => document.removeEventListener("gettik-theme-change", onChange);
-}
-
-function getThemeSnapshot(): "light" | "dark" {
-  return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-}
-
 function subscribeSession(onChange: () => void) {
   window.addEventListener("storage", onChange);
   window.addEventListener("gettik-session-change", onChange);
@@ -48,17 +39,12 @@ function getSessionSnapshot() {
   return localStorage.getItem("gettik-session") || "";
 }
 
-function persistLocale(locale: Locale) {
-  document.cookie = `NEXT_LOCALE=${locale}; path=/; max-age=31536000; SameSite=Lax`;
-}
-
 export function Header({ user = null }: { user?: UserInfo }) {
-  const locale = useLocale();
-  const router = useRouter();
+  const { locale, switchLocale } = useLanguage();
+  const { theme, toggleTheme } = useTheme();
   const pathname = usePathname();
   const t = labels[locale];
   const [open, setOpen] = useState(false);
-  const theme = useSyncExternalStore(subscribeTheme, getThemeSnapshot, () => "light");
   const sessionSnapshot = useSyncExternalStore(subscribeSession, getSessionSnapshot, () => "");
   const [, startTransition] = useTransition();
 
@@ -93,18 +79,8 @@ export function Header({ user = null }: { user?: UserInfo }) {
     );
   }
 
-  function toggleTheme() {
-    const next = theme === "light" ? "dark" : "light";
-    document.documentElement.dataset.theme = next;
-    localStorage.setItem("gettik-theme", next);
-    document.dispatchEvent(new Event("gettik-theme-change"));
-  }
-
-  function switchLocale(nextLocale: Locale) {
-    persistLocale(nextLocale);
-    localStorage.setItem("gettik-locale", nextLocale);
-    const nextPath = pathname.replace(/^\/(kg|ru|en)(?=\/|$)/, `/${nextLocale}`);
-    router.push(nextPath);
+  function handleLocaleChange(nextLocale: Locale) {
+    switchLocale(nextLocale);
     setOpen(false);
   }
 
@@ -133,7 +109,7 @@ export function Header({ user = null }: { user?: UserInfo }) {
         <button
           key={item.locale}
           type="button"
-          onClick={() => switchLocale(item.locale)}
+          onClick={() => handleLocaleChange(item.locale)}
           aria-current={item.locale === locale ? "true" : undefined}
           className={`rounded-full px-2.5 py-1.5 text-[11px] font-bold transition ${
             item.locale === locale

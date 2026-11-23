@@ -1,65 +1,28 @@
 "use client";
 
-import { useState } from "react";
 import type { Locale } from "@/app/[lang]/dictionaries-shared";
-
-type LocalTrip = {
-  id: string;
-  fromCity: string;
-  toCity: string;
-  date: string;
-  departureTime: string;
-  price: number;
-  seatMap: string;
-};
-
-type LocalTicket = {
-  tripId?: string;
-  ticketCode?: string;
-  route?: string;
-  seats?: number[];
-  status?: "WAITING_CONFIRMATION" | "CONFIRMED";
-  totalPrice?: number;
-};
+import { useTrips } from "./LocaleProvider";
 
 export function LocalDriverTrips({ locale }: { locale: Locale }) {
+  const { trips, tickets, saveTrips, saveTickets } = useTrips();
   const t = {
     kg: { noTickets: "Брондоо жок", seats: "Орундар", confirmed: "Ырасталды", paid: "Төлөм жөнөтүлдү", confirm: "Төлөмдү ырастоо" },
     ru: { noTickets: "Заявок пока нет", seats: "Места", confirmed: "Подтверждено", paid: "Оплата отправлена", confirm: "Подтвердить оплату" },
     en: { noTickets: "No booking requests yet", seats: "Seats", confirmed: "Confirmed", paid: "Payment submitted", confirm: "Confirm payment" },
   }[locale];
-  const [trips] = useState<LocalTrip[]>(() => {
-    if (typeof window === "undefined") return [];
-    try { return JSON.parse(localStorage.getItem("gettik-trips") || "[]"); } catch { return []; }
-  });
-  const [tickets, setTickets] = useState<LocalTicket[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      return JSON.parse(localStorage.getItem("gettik-tickets") || "[]");
-    } catch {
-      return [];
-    }
-  });
-
   function confirm(ticketIndex: number) {
     const ticket = tickets[ticketIndex];
-    setTickets((current) => {
-      const next = current.map((ticketItem, index) =>
-        index === ticketIndex ? { ...ticketItem, status: "CONFIRMED" as const } : ticketItem,
-      );
-      localStorage.setItem("gettik-tickets", JSON.stringify(next));
-      return next;
-    });
+    const nextTickets = tickets.map((ticketItem, index) =>
+      index === ticketIndex ? { ...ticketItem, status: "CONFIRMED" as const } : ticketItem,
+    );
+    saveTickets(nextTickets);
     if (ticket) {
-      try {
-        const saved = JSON.parse(localStorage.getItem("gettik-trips") || "[]") as Array<Record<string, unknown>>;
-        const nextTrips = saved.map((trip) =>
-          trip.id === ticket.tripId
-            ? { ...trip, availableSeats: Math.max(0, Number(trip.availableSeats ?? trip.totalSeats ?? 1) - (ticket.seats?.length || 1)) }
-            : trip,
-        );
-        localStorage.setItem("gettik-trips", JSON.stringify(nextTrips));
-      } catch {}
+      const nextTrips = trips.map((trip) =>
+        trip.id === ticket.tripId
+          ? { ...trip, availableSeats: Math.max(0, Number(trip.availableSeats ?? trip.totalSeats ?? 1) - (ticket.seats?.length || 1)) }
+          : trip,
+      );
+      saveTrips(nextTrips);
       try {
         const balances = JSON.parse(localStorage.getItem("gettik-balances") || "{}") as Record<string, number>;
         balances["current-driver"] = Math.max(

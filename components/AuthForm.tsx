@@ -189,6 +189,7 @@ export function AuthForm({
                   role: found.role,
                   balance: found.balance ?? 1000,
                 }));
+                window.dispatchEvent(new Event("gettik-session-change"));
                 router.push(`/${locale}`);
               }
             } catch {
