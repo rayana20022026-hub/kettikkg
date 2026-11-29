@@ -1,0 +1,5 @@
+ALTER TABLE "users"
+ADD COLUMN IF NOT EXISTS "license_number" TEXT;
+
+ALTER TABLE "trips"
+ADD COLUMN IF NOT EXISTS "comment" TEXT;

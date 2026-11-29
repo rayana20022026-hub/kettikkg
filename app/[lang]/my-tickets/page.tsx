@@ -40,9 +40,9 @@ export default async function MyTicketsPage({ params }: { params: Promise<{ lang
       <div className="mx-auto max-w-4xl">
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#7C3AED]">{copy.eyebrow}</p>
         <h1 className="mt-1 text-3xl font-bold">{copy.title}</h1>
-        <LocalTickets locale={lang} />
+        <LocalTickets locale={lang} showEmptyState={bookings.length === 0} emptyMessage={copy.empty} />
         {bookings.length === 0 ? (
-          <div className="mt-6 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-10 text-center text-[var(--muted)] shadow-lg">{copy.empty}</div>
+          null
         ) : (
           <div className="mt-6 grid gap-5">
             {await Promise.all(bookings.map(async (booking) => {

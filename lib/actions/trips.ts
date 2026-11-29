@@ -28,6 +28,7 @@ export async function createTrip(formData: FormData) {
 
   const driver = await prisma.user.findUnique({ where: { id: session.userId } });
   if (!driver || driver.role !== "DRIVER") redirect(`/${lang}/auth`);
+  if (!driver.verified) redirect(`/${lang}/create-trip?error=approval`);
   if (driver.balance <= 0) redirect(`/${lang}/create-trip?error=balance`);
 
   const fromCity = String(formData.get("fromCity") || "").trim();
@@ -39,12 +40,13 @@ export async function createTrip(formData: FormData) {
   const parcelPrice = Number(formData.get("parcelPrice") || Math.ceil(price * 0.7));
   const pickupPoint = String(formData.get("pickupPoint") || "").trim();
   const vehicleType = String(formData.get("vehicleType") || "").trim();
+  const comment = String(formData.get("comment") || "").trim();
   const seatMap = String(formData.get("seatMap") || "SEDAN");
   const urgent = formData.get("urgent") === "on";
 
   if (!fromCity || !toCity || !date || !departureTime ||
       !Number.isInteger(totalSeats) || totalSeats < 1 ||
-      !Number.isInteger(price) || price < 1) {
+      !Number.isInteger(price) || price < 1 || comment.length > 500) {
     redirect(`/${lang}/create-trip?error=validation`);
   }
 
@@ -62,6 +64,7 @@ export async function createTrip(formData: FormData) {
       parcelPrice,
       pickupPoint: pickupPoint || "Батыш автобекети",
       vehicleType: vehicleType || "Седан",
+      comment: comment || null,
       seatMap,
       urgent,
     },
@@ -119,6 +122,8 @@ export async function confirmBooking(formData: FormData) {
   const lang = String(formData.get("lang") || "ru");
   const bookingId = String(formData.get("bookingId") || "");
   if (!session || session.role !== "DRIVER") redirect(`/${lang}/auth`);
+  const driver = await prisma.user.findUnique({ where: { id: session.userId }, select: { verified: true } });
+  if (!driver?.verified) redirect(`/${lang}/driver-trips?approval=pending`);
 
   await prisma.$transaction(async (tx) => {
     const booking = await tx.booking.findUnique({
@@ -155,5 +160,34 @@ export async function confirmBooking(formData: FormData) {
   revalidatePath(`/${lang}/driver-trips`);
   revalidatePath(`/${lang}/my-tickets`);
   revalidatePath(`/${lang}`);
+  redirect(`/${lang}/driver-trips`);
+}
+
+export async function rejectBooking(formData: FormData) {
+  const session = await getSession();
+  const lang = String(formData.get("lang") || "ru");
+  const bookingId = String(formData.get("bookingId") || "");
+  if (!session || session.role !== "DRIVER") redirect(`/${lang}/auth`);
+  const driver = await prisma.user.findUnique({
+    where: { id: session.userId },
+    select: { verified: true },
+  });
+  if (!driver?.verified) redirect(`/${lang}/driver-trips?approval=pending`);
+
+  const booking = await prisma.booking.findUnique({
+    where: { id: bookingId },
+    include: { trip: { select: { driverId: true } } },
+  });
+  if (!booking || booking.trip.driverId !== session.userId || booking.status !== "WAITING_CONFIRMATION") {
+    redirect(`/${lang}/driver-trips?error=request`);
+  }
+
+  await prisma.booking.updateMany({
+    where: { id: booking.id, status: "WAITING_CONFIRMATION" },
+    data: { status: "REJECTED" },
+  });
+  revalidatePath(`/${lang}/driver-trips`);
+  revalidatePath(`/${lang}/my-tickets`);
+  revalidatePath(`/${lang}/trips`);
   redirect(`/${lang}/driver-trips`);
 }

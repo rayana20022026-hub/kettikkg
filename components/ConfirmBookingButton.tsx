@@ -13,7 +13,7 @@ export function ConfirmBookingButton({
   ticketCode: string;
   totalPrice: number;
 }) {
-  const label = lang === "kg" ? "Төлөмдү ырастоо" : lang === "ru" ? "Подтвердить оплату" : "Confirm payment";
+  const label = lang === "kg" ? "Кабыл алуу" : lang === "ru" ? "Принять" : "Accept";
   function mirrorConfirmation() {
     try {
       const tickets = JSON.parse(localStorage.getItem("gettik-tickets") || "[]") as Array<Record<string, unknown>>;

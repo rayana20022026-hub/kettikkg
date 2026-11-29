@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import jwt from "jsonwebtoken";
 
 const SECRET = process.env.SESSION_SECRET ?? process.env.ADMIN_JWT_SECRET ?? "kettik_session_secret_change_me";
@@ -10,7 +11,11 @@ export type SessionPayload = {
   userId: string;
   role: "PASSENGER" | "DRIVER";
   fullName: string;
+  phone?: string;
   balance: number;
+  verified?: boolean;
+  driverStatus?: string; // "none" | "pending" | "approved" | "rejected"
+  isBlocked?: boolean;
 };
 
 export async function createSession(payload: SessionPayload) {
@@ -29,6 +34,7 @@ export async function getSession(): Promise<SessionPayload | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(COOKIE_NAME)?.value;
   if (!token) return null;
+  await connection();
   try {
     const payload = jwt.verify(token, SECRET) as SessionPayload;
     return payload;

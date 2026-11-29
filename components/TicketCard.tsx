@@ -28,6 +28,7 @@ export function TicketCard({
     ru: { confirmed: "Подтверждено", date: "Дата и время", seat: "Номер места", vehicle: "Автомобиль", driver: "Водитель", id: "Код билета", save: "Сохранить билет", share: "Отправить через WhatsApp" },
     en: { confirmed: "Confirmed", date: "Date and time", seat: "Seat number", vehicle: "Vehicle", driver: "Driver", id: "Ticket code", save: "Save ticket", share: "Share on WhatsApp" },
   }[locale];
+  t.confirmed = locale === "en" ? "Approved" : locale === "ru" ? "Одобрено" : "Бекитилди";
 
   function saveTicket() {
     const blob = new Blob([qrSvg], { type: "image/svg+xml" });

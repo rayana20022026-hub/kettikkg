@@ -22,15 +22,16 @@ export default async function CreateTripPage({
   } else if (session.role !== "DRIVER") redirect(`/${lang}/auth?reason=driver-only`);
 
   let driver = null;
-  try {
-    driver = session
-      ? await prisma.user.findUnique({
-          where: { id: session.userId },
-          select: { balance: true, carModel: true, carNumber: true },
-        })
-      : null;
-  } catch {
-    driver = null;
+  const localMode = !session || session.userId.startsWith("local-");
+  if (session && !localMode) {
+    try {
+      driver = await prisma.user.findUnique({
+        where: { id: session.userId },
+        select: { balance: true, carModel: true, carNumber: true, licenseNumber: true, verified: true },
+      });
+    } catch {
+      driver = null;
+    }
   }
   const sp = await searchParams;
 
@@ -40,9 +41,12 @@ export default async function CreateTripPage({
         lang={lang}
         balance={driver?.balance ?? (session?.balance ?? 1000)}
         isAuthenticated={Boolean(session)}
+        localMode={localMode}
+        driverApproved={session && !localMode ? driver?.verified === true : null}
         driverCar={driver?.carModel && driver.carNumber
           ? `${driver.carModel} · ${driver.carNumber}`
           : ""}
+        driverLicense={driver?.licenseNumber || ""}
         error={typeof sp?.error === "string" ? sp.error : ""}
       />
       <BalanceTopUp lang={lang} />

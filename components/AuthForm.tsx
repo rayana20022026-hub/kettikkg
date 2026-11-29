@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useActionState } from "react";
+import { useState, useActionState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { register, login, type AuthState } from "@/lib/actions/auth";
 import { Logo } from "@/components/Logo";
@@ -22,11 +22,12 @@ const labels = {
     roleLabel: "Роль",
     passenger: "Пассажир",
     driver: "Водитель",
+    licenseNumber: "Водительское удостоверение",
+    licenseNumberPlaceholder: "Номер водительского удостоверения",
     carModel: "Марка автомобиля",
     carModelPlaceholder: "Honda Stepwgn",
     carNumber: "Гос. номер",
     carNumberPlaceholder: "01 KG 234",
-    totalSeats: "Количество мест",
     paymentDetails: "Реквизит (MBank / O!Деньги)",
     paymentPlaceholder: "+996 700 000 000",
     submitLogin: "Войти",
@@ -48,11 +49,12 @@ const labels = {
     roleLabel: "Роль",
     passenger: "Жүргүнчү",
     driver: "Айдоочу",
+    licenseNumber: "Айдоочулук күбөлүк",
+    licenseNumberPlaceholder: "Айдоочулук күбөлүктүн номери",
     carModel: "Унаанын маркасы",
     carModelPlaceholder: "Honda Stepwgn",
     carNumber: "Мамлекеттик номери",
     carNumberPlaceholder: "01 KG 234",
-    totalSeats: "Жалпы орундар",
     paymentDetails: "Реквизит (МБанк / О!Деньги)",
     paymentPlaceholder: "+996 700 000 000",
     submitLogin: "Кирүү",
@@ -74,11 +76,12 @@ const labels = {
     roleLabel: "Role",
     passenger: "Passenger",
     driver: "Driver",
+    licenseNumber: "Driver's license",
+    licenseNumberPlaceholder: "Driver's license number",
     carModel: "Car Model",
     carModelPlaceholder: "Honda Stepwgn",
     carNumber: "License Plate",
     carNumberPlaceholder: "01 KG 234",
-    totalSeats: "Total Seats",
     paymentDetails: "Payment Details (MBank / O!Money)",
     paymentPlaceholder: "+996 700 000 000",
     submitLogin: "Sign In",
@@ -96,17 +99,23 @@ export function AuthForm({
   initialTab = "login",
   initialRole = "PASSENGER",
   next,
+  open = false,
+  embedded = false,
 }: {
   locale: Locale;
   notice?: string;
   initialTab?: Tab;
   initialRole?: Role;
   next?: string;
+  open?: boolean;
+  embedded?: boolean;
 }) {
   const router = useRouter();
   const t = labels[locale] ?? labels.ru;
   const [tab, setTab] = useState<Tab>(initialTab);
   const [role, setRole] = useState<Role>(initialRole);
+  const [clientError, setClientError] = useState("");
+  const [pendingLocalRegistration, setPendingLocalRegistration] = useState<Record<string, unknown> | null>(null);
 
   const [registerState, registerAction, registerPending] = useActionState<AuthState, FormData>(
     register,
@@ -120,6 +129,85 @@ export function AuthForm({
   const state = tab === "login" ? loginState : registerState;
   const pending = tab === "login" ? loginPending : registerPending;
 
+  function changeTab(nextTab: Tab) {
+    setTab(nextTab);
+    setClientError("");
+    const params = new URLSearchParams();
+    if (nextTab === "register") params.set("mode", "register");
+    if (nextTab === "register" && role === "DRIVER") params.set("role", "DRIVER");
+    if (next) params.set("next", next);
+    if (open) params.set("open", "1");
+    const query = params.toString();
+    if (!embedded) router.replace(`/${locale}/auth${query ? `?${query}` : ""}`, { scroll: false });
+  }
+
+  useEffect(() => {
+    if ((!registerState?.localFallback && !registerState?.registered) || !pendingLocalRegistration) return;
+    try {
+      if (pendingLocalRegistration.role === "DRIVER") {
+        try {
+          let documents: Record<string, unknown> = {};
+          try {
+            documents = JSON.parse(localStorage.getItem("gettik-driver-documents") || "{}");
+          } catch {
+            // Replace malformed local metadata while preserving the submitted profile.
+          }
+          documents[String(pendingLocalRegistration.phone)] = {
+            about: pendingLocalRegistration.about,
+            savedAt: new Date().toISOString(),
+          };
+          localStorage.setItem("gettik-driver-documents", JSON.stringify(documents));
+        } catch (storageError) {
+          if (registerState.localFallback) throw storageError;
+          // A database account can still be used if optional browser file storage is unavailable.
+        }
+      }
+      let localUser: Record<string, unknown> = pendingLocalRegistration;
+      if (registerState.localFallback) {
+        let users: Array<Record<string, unknown>> = [];
+        try {
+          users = JSON.parse(localStorage.getItem("gettik-users") || "[]");
+        } catch {
+          // Continue with a clean local account list if its previous snapshot is invalid.
+        }
+        localUser = {
+          ...pendingLocalRegistration,
+          id: `local-${Date.now()}`,
+          verified: false,
+          driverStatus: pendingLocalRegistration.role === "DRIVER" ? "pending" : "none",
+        };
+        localStorage.setItem("gettik-users", JSON.stringify([
+          ...users.filter((user) => user.phone !== localUser.phone),
+          localUser,
+        ]));
+        localStorage.setItem("gettik-session", JSON.stringify({
+          id: localUser.id,
+          fullName: localUser.fullName,
+          phone: localUser.phone,
+          role: localUser.role,
+          balance: localUser.balance,
+          verified: localUser.verified,
+          driverStatus: localUser.driverStatus,
+          licenseNumber: localUser.licenseNumber,
+          carModel: localUser.carModel,
+          carNumber: localUser.carNumber,
+        }));
+        window.dispatchEvent(new Event("gettik-session-change"));
+      }
+      router.push(
+        localUser.role === "DRIVER" && next === "driver-onboarding"
+          ? `/${locale}/create-trip?onboarding=1`
+          : localUser.role === "DRIVER"
+            ? `/${locale}/driver-pending`
+            : next && (next === `/${locale}` || next.startsWith(`/${locale}/`) || next.startsWith(`/${locale}?`)) ? next : `/${locale}`,
+      );
+    } catch {
+      window.setTimeout(() => {
+        setClientError(locale === "en" ? "Could not save the demo account in this browser." : locale === "ru" ? "Не удалось сохранить демо-аккаунт в этом браузере." : "Демо-аккаунтты бул браузерде сактоо мүмкүн болгон жок.");
+      }, 0);
+    }
+  }, [registerState?.localFallback, registerState?.registered, pendingLocalRegistration, locale, next, router]);
+
   return (
     <div className="w-full max-w-md">
       {notice && (
@@ -128,12 +216,12 @@ export function AuthForm({
         </div>
       )}
       {/* Card */}
-      <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-lg overflow-hidden">
+      <div className="auth-card three-d-card rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-lg overflow-hidden">
         {/* Logo */}
         <div className="flex justify-center pt-8 pb-2">
           <div className="flex items-center gap-2.5">
             <Logo className="h-10 w-10" />
-            <span className="text-xl font-bold tracking-tight text-[#0F2922]">
+            <span className="auth-brand-name text-xl font-bold tracking-tight text-[#0F2922]">
               GETTIK<span className="text-[#7C3AED]">.KG</span>
             </span>
           </div>
@@ -145,10 +233,10 @@ export function AuthForm({
             <button
               key={t_}
               type="button"
-              onClick={() => setTab(t_)}
-              className={`flex-1 py-2.5 text-sm font-semibold transition-colors ${
+              onClick={() => changeTab(t_)}
+              className={`auth-tab flex-1 py-2.5 text-sm font-semibold transition-colors ${
                 tab === t_
-                  ? "border-b-2 border-[#7C3AED] text-[#7C3AED]"
+                  ? "is-active border-b-2 border-[#7C3AED] text-[#7C3AED]"
                   : "text-[#0F2922]/50 hover:text-[#0F2922]"
               }`}
             >
@@ -158,9 +246,9 @@ export function AuthForm({
         </div>
 
         {/* Error message */}
-        {state?.message && (
-          <div className="mx-6 mt-4 rounded-xl bg-red-50 border border-red-100 px-4 py-3 text-sm text-red-700">
-            {state.message}
+        {(state?.message || clientError) && (
+          <div role="alert" className="mx-6 mt-4 rounded-xl bg-red-50 border border-red-100 px-4 py-3 text-sm text-red-700">
+            {clientError || state?.message}
           </div>
         )}
 
@@ -177,6 +265,11 @@ export function AuthForm({
                 role?: Role;
                 fullName?: string;
                 balance?: number;
+                verified?: boolean;
+                id?: string;
+                licenseNumber?: string;
+                carModel?: string;
+                carNumber?: string;
               }>;
               const found = users.find((item) =>
                 item.phone === phone && (!item.password || item.password === password),
@@ -184,19 +277,25 @@ export function AuthForm({
               if (found) {
                 event.preventDefault();
                 localStorage.setItem("gettik-session", JSON.stringify({
+                  id: found.id,
                   fullName: found.fullName,
                   phone: found.phone,
                   role: found.role,
                   balance: found.balance ?? 1000,
+                  verified: found.verified === true,
+                  licenseNumber: found.licenseNumber,
+                  carModel: found.carModel,
+                  carNumber: found.carNumber,
                 }));
                 window.dispatchEvent(new Event("gettik-session-change"));
-                router.push(`/${locale}`);
+                router.push(next && (next === `/${locale}` || next.startsWith(`/${locale}/`) || next.startsWith(`/${locale}?`)) ? next : `/${locale}`);
               }
             } catch {
               localStorage.removeItem("gettik-users");
             }
           }} className="px-6 pb-8 pt-5 space-y-4">
             <input type="hidden" name="lang" value={locale} />
+            {next && <input type="hidden" name="next" value={next} />}
 
             <Field label={t.phone} error={loginState?.errors?.phone?.[0]}>
               <input
@@ -230,7 +329,7 @@ export function AuthForm({
               {t.noAccount}{" "}
               <button
                 type="button"
-                onClick={() => setTab("register")}
+                onClick={() => changeTab("register")}
                 className="font-semibold text-[#7C3AED] hover:underline"
               >
                 {t.registerTab}
@@ -243,28 +342,36 @@ export function AuthForm({
         {tab === "register" && (
           <form action={registerAction} onSubmit={(event) => {
             if (!event.currentTarget.checkValidity()) return;
+            if (clientError) {
+              event.preventDefault();
+              return;
+            }
             const data = new FormData(event.currentTarget);
-            let users: Array<Record<string, unknown>> = [];
-            try { users = JSON.parse(localStorage.getItem("gettik-users") || "[]"); } catch { users = []; }
-            users.push({
-              fullName: data.get("fullName"),
-              phone: data.get("phone"),
-              role: data.get("role"),
-              password: data.get("password"),
-              balance: data.get("role") === "DRIVER" ? Number(data.get("initialBalance") || 1000) : 1000,
+            setClientError("");
+            try {
+              const users = JSON.parse(localStorage.getItem("gettik-users") || "[]") as Array<{ phone?: string }>;
+              const phone = String(data.get("phone") || "").trim();
+              if (users.some((user) => user.phone === phone)) {
+                event.preventDefault();
+                setClientError(locale === "en" ? "This phone number is already registered." : locale === "ru" ? "Этот номер уже зарегистрирован." : "Бул номер катталган.");
+                return;
+              }
+            } catch {
+              // Storage may be disabled; database registration should still proceed.
+            }
+            setPendingLocalRegistration({
+              fullName: String(data.get("fullName") || "").trim(),
+              phone: String(data.get("phone") || "").trim(),
+              password: String(data.get("password") || ""),
+              role: String(data.get("role") || "PASSENGER"),
+              balance: 1000,
+              licenseNumber: String(data.get("licenseNumber") || "").trim(),
               carModel: data.get("carModel") || null,
               carNumber: data.get("carNumber") || null,
+              about: String(data.get("about") || "").trim(),
               paymentDetails: data.get("paymentDetails") || null,
               createdAt: new Date().toISOString(),
             });
-            localStorage.setItem("gettik-users", JSON.stringify(users));
-            localStorage.setItem("gettik-session", JSON.stringify({
-              fullName: data.get("fullName"),
-              phone: data.get("phone"),
-              role: data.get("role"),
-              balance: data.get("role") === "DRIVER" ? Number(data.get("initialBalance") || 1000) : 1000,
-            }));
-            window.dispatchEvent(new Event("gettik-session-change"));
           }} className="px-6 pb-8 pt-5 space-y-4">
             <input type="hidden" name="lang" value={locale} />
             <input type="hidden" name="role" value={role} />
@@ -272,7 +379,7 @@ export function AuthForm({
 
             {/* Role selector */}
             <div>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#0F2922]/50">
+              <p className="auth-label mb-2 text-xs font-semibold uppercase tracking-wide text-[#0F2922]/50">
                 {t.roleLabel}
               </p>
               <div className="grid grid-cols-2 gap-2">
@@ -281,9 +388,9 @@ export function AuthForm({
                     key={r}
                     type="button"
                     onClick={() => setRole(r)}
-                    className={`rounded-xl border py-2.5 text-sm font-semibold transition-all ${
+                    className={`auth-role-button rounded-xl border py-2.5 text-sm font-semibold transition-all ${
                       role === r
-                        ? "border-[#7C3AED] bg-[#EDE9FE] text-[#6D28D9]"
+                        ? "is-active border-[#7C3AED] bg-[#EDE9FE] text-[#6D28D9]"
                         : "border-slate-200 text-[#0F2922]/60 hover:border-slate-300"
                     }`}
                   >
@@ -336,6 +443,23 @@ export function AuthForm({
             {role === "DRIVER" && (
               <>
                 <div className="border-t border-slate-100 pt-3 space-y-4">
+                  <Field label={t.licenseNumber}>
+                    <input
+                      name="licenseNumber"
+                      type="text"
+                      placeholder={t.licenseNumberPlaceholder}
+                      className={inputCls(false)}
+                    />
+                  </Field>
+                  <Field label={locale === "en" ? "About you" : locale === "ru" ? "О себе" : "Өзүңүз жөнүндө"}>
+                    <textarea
+                      name="about"
+                      rows={3}
+                      maxLength={500}
+                      placeholder={locale === "en" ? "A few words about your driving experience" : locale === "ru" ? "Коротко расскажите о себе и водительском опыте" : "Өзүңүз жана айдоочулук тажрыйбаңыз жөнүндө кыскача жазыңыз"}
+                      className={inputCls(false)}
+                    />
+                  </Field>
                   <Field label={t.carModel} error={registerState?.errors?.carModel?.[0]}>
                     <input
                       name="carModel"
@@ -346,28 +470,15 @@ export function AuthForm({
                     />
                   </Field>
 
-                  <div className="grid grid-cols-2 gap-3">
-                    <Field label={t.carNumber} error={registerState?.errors?.carNumber?.[0]}>
-                      <input
-                        name="carNumber"
-                        type="text"
-                        required
-                        placeholder={t.carNumberPlaceholder}
-                        className={inputCls(!!registerState?.errors?.carNumber)}
-                      />
-                    </Field>
-                    <Field label={t.totalSeats} error={registerState?.errors?.totalSeats?.[0]}>
-                      <input
-                        name="totalSeats"
-                        type="number"
-                        required
-                        min={1}
-                        max={20}
-                        placeholder="4"
-                        className={inputCls(!!registerState?.errors?.totalSeats)}
-                      />
-                    </Field>
-                  </div>
+                  <Field label={t.carNumber} error={registerState?.errors?.carNumber?.[0]}>
+                    <input
+                      name="carNumber"
+                      type="text"
+                      required
+                      placeholder={t.carNumberPlaceholder}
+                      className={inputCls(!!registerState?.errors?.carNumber)}
+                    />
+                  </Field>
 
                   <Field label={t.paymentDetails} error={registerState?.errors?.paymentDetails?.[0]}>
                     <input
@@ -376,15 +487,6 @@ export function AuthForm({
                       required
                       placeholder={t.paymentPlaceholder}
                       className={inputCls(!!registerState?.errors?.paymentDetails)}
-                    />
-                  </Field>
-                  <Field label={locale === "kg" ? "Баштапкы баланс (сом)" : locale === "en" ? "Starting balance (som)" : "Начальный баланс (сом)"}>
-                    <input
-                      name="initialBalance"
-                      type="number"
-                      min={0}
-                      defaultValue={1000}
-                      className={inputCls(false)}
                     />
                   </Field>
                 </div>
@@ -427,7 +529,7 @@ function Field({
 }) {
   return (
     <div className="space-y-1">
-      <label className="block text-xs font-semibold uppercase tracking-wide text-[#0F2922]/50">
+      <label className="auth-label block text-xs font-semibold uppercase tracking-wide text-[#0F2922]/50">
         {label}
       </label>
       {children}

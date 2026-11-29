@@ -28,6 +28,7 @@ export async function addDriverBalance(formData: FormData) {
     data: { balance: { increment: amount } },
   });
   revalidatePath("/admin/dashboard");
+  revalidatePath("/admin/drivers");
 }
 
 export async function verifyDriver(formData: FormData) {
@@ -36,10 +37,24 @@ export async function verifyDriver(formData: FormData) {
   if (!driverId) return;
   await prisma.user.update({
     where: { id: driverId },
-    data: { verified: true },
+    data: { verified: true, driverStatus: "approved", rejectionReason: null },
   });
   revalidatePath("/admin/dashboard");
+  revalidatePath("/admin/drivers");
   revalidatePath("/kg");
   revalidatePath("/ru");
   revalidatePath("/en");
+}
+
+export async function rejectDriver(formData: FormData) {
+  if (!(await requireAdmin())) return;
+  const driverId = String(formData.get("driverId") || "");
+  const reason = String(formData.get("reason") || "").trim() || null;
+  if (!driverId) return;
+  await prisma.user.update({
+    where: { id: driverId },
+    data: { verified: false, driverStatus: "rejected", rejectionReason: reason },
+  });
+  revalidatePath("/admin/dashboard");
+  revalidatePath("/admin/drivers");
 }

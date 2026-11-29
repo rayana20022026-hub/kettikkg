@@ -190,6 +190,63 @@
     "fastLoad": "Fast Load",
     "offlinePage": "Offline Page"
   },
+  "tripListing": {
+    "filter": {
+      "from": "From",
+      "to": "To",
+      "date": "Date",
+      "seats": "Seats",
+      "type": "Type",
+      "passenger": "Passenger",
+      "parcel": "Parcel",
+      "search": "Search",
+      "allCities": "All cities"
+    },
+    "sectionEyebrow": "UPCOMING TRIPS",
+    "sectionTitle": "Upcoming trips",
+    "hero": "Easy rides across Kyrgyzstan",
+    "subtitle": "Find taxis, minivans and buses, or send a parcel across the country.",
+    "noTrips": "No trips found for the selected date.",
+    "alternatives": "Nearby available dates",
+    "urgent": "Urgent · departing soon",
+    "pickup": "Pickup point",
+    "vehicle": "Vehicle",
+    "verified": "Verified driver",
+    "book": "Select seat / Parcel",
+    "booking": "Booking",
+    "selectedSeats": "Selected seats",
+    "notSelected": "Not selected",
+    "login": "Sign in / Register",
+    "submitBooking": "Send booking request",
+    "close": "Close",
+    "seatsAvailable": ["seat available", "seats available", "seats available"],
+    "vehicleNames": {
+      "sedan": "Sedan",
+      "minivan": "Minivan",
+      "bus": "Bus",
+      "sprinter": "Sprinter"
+    },
+    "vehicleSummary": "{capacity} seats · confirm luggage and air conditioning with the driver",
+    "days": ["Today", "Tomorrow", "Day after tomorrow"],
+    "pickupPoints": {
+      "busStation": "Bus station",
+      "westernBusStation": "Western bus station",
+      "oshBazaar": "Osh Bazaar",
+      "karakolBusStation": "Karakol bus station"
+    },
+    "cities": {
+      "Бишкек": "Bishkek",
+      "Нарын": "Naryn",
+      "Ош": "Osh",
+      "Жалал-Абад": "Jalal-Abad",
+      "Каракол": "Karakol",
+      "Талас": "Talas",
+      "Баткен": "Batken",
+      "Чолпон-Ата": "Cholpon-Ata",
+      "Балыкчы": "Balykchy",
+      "Кочкор": "Kochkor"
+    }
+  },
   "footer": {
     "description": "A digital platform for finding rideshares and booking seats in intercity trips across Kyrgyzstan.",
     "allRightsReserved": "All rights reserved.",

@@ -20,7 +20,7 @@ export async function Reviews({ locale }: { locale: Locale }) {
           {t.items.map((r) => (
             <figure
               key={r.name}
-              className="relative flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+              className="review-card relative flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
             >
               <IconQuote className="h-9 w-9 text-brand-100" />
               <blockquote className="mt-3 flex-1 text-slate-700 leading-relaxed">

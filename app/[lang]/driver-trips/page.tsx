@@ -4,6 +4,7 @@ import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { ConfirmBookingButton } from "@/components/ConfirmBookingButton";
 import { LocalDriverTrips } from "@/components/LocalDriverTrips";
+import { RejectBookingButton } from "@/components/RejectBookingButton";
 import type { Prisma } from "@prisma/client";
 
 export const instant = false;
@@ -21,20 +22,38 @@ export default async function DriverTripsPage({ params }: { params: Promise<{ la
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
   const copy = lang === "kg"
-    ? { title: "Менин сапарларым", empty: "Сапарлар азырынча жок.", seats: "орун", noBookings: "Брондоо жок", paid: "Төлөм жөнөтүлдү" }
+    ? { title: "Заявки клиентов", empty: "Заявок пока нет.", seats: "мест", noBookings: "Заявок пока нет", paid: "Төлөм жөнөтүлдү" }
     : lang === "ru"
-      ? { title: "Мои поездки", empty: "Поездок пока нет.", seats: "мест", noBookings: "Бронирований пока нет", paid: "Оплата отправлена" }
-      : { title: "My trips", empty: "You haven't created any trips yet.", seats: "seats", noBookings: "No bookings yet", paid: "Payment submitted" };
+      ? { title: "Заявки клиентов", empty: "Заявок пока нет.", seats: "мест", noBookings: "Заявок пока нет", paid: "Оплата отправлена" }
+      : { title: "Client requests", empty: "No requests yet.", seats: "seats", noBookings: "No requests yet", paid: "Payment submitted" };
   const statusLabel = (status: string) => {
     const labels = {
-      kg: { ACTIVE: "Активдүү", COMPLETED: "Аяктады", CANCELLED: "Жокко чыгарылды", WAITING_CONFIRMATION: "Ырастоону күтүүдө", CONFIRMED: "Ырасталды" },
-      ru: { ACTIVE: "Активна", COMPLETED: "Завершена", CANCELLED: "Отменена", WAITING_CONFIRMATION: "Ожидает подтверждения", CONFIRMED: "Подтверждена" },
-      en: { ACTIVE: "Active", COMPLETED: "Completed", CANCELLED: "Cancelled", WAITING_CONFIRMATION: "Awaiting confirmation", CONFIRMED: "Confirmed" },
+      kg: { ACTIVE: "Активдүү", COMPLETED: "Аяктады", CANCELLED: "Жокко чыгарылды", WAITING_CONFIRMATION: "Ырастоону күтүүдө", CONFIRMED: "Ырасталды", REJECTED: "Отклонено" },
+      ru: { ACTIVE: "Активна", COMPLETED: "Завершена", CANCELLED: "Отменена", WAITING_CONFIRMATION: "Ожидает подтверждения", CONFIRMED: "Принята", REJECTED: "Отклонена" },
+      en: { ACTIVE: "Active", COMPLETED: "Completed", CANCELLED: "Cancelled", WAITING_CONFIRMATION: "Awaiting confirmation", CONFIRMED: "Accepted", REJECTED: "Rejected" },
     }[lang];
     return labels[status as keyof typeof labels] || status;
   };
   const session = await getSession();
   if (session && session.role !== "DRIVER") redirect(`/${lang}`);
+  if (session && !session.userId.startsWith("local-")) {
+    const driver = await prisma.user.findUnique({
+      where: { id: session.userId },
+      select: { verified: true },
+    }).catch(() => null);
+    if (!driver?.verified) {
+      return (
+        <main className="min-h-[calc(100vh-64px)] px-4 py-10">
+          <div className="mx-auto max-w-5xl">
+            <h1 className="text-2xl font-bold">{copy.title}</h1>
+            <div role="status" className="mt-6 rounded-2xl border border-amber-300 bg-amber-50 p-5 font-semibold text-amber-900">
+              {lang === "en" ? "Your driver account is waiting for administrator approval." : lang === "ru" ? "Аккаунт водителя ожидает одобрения администратора." : "Айдоочунун аккаунту администратордун жактыруусун күтүп жатат."}
+            </div>
+          </div>
+        </main>
+      );
+    }
+  }
   let trips: DriverTripRow[] = [];
   try {
     trips = await prisma.trip.findMany({
@@ -63,7 +82,7 @@ export default async function DriverTripsPage({ params }: { params: Promise<{ la
         ) : (
           <div className="mt-6 space-y-5">
             {trips.map((trip) => (
-              <section key={trip.id} className="rounded-2xl border border-slate-200 bg-white p-5">
+              <section key={trip.id} className="three-d-card rounded-2xl border border-slate-200 bg-white p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="text-lg font-bold">{trip.fromCity} → {trip.toCity}</h2>
@@ -82,12 +101,15 @@ export default async function DriverTripsPage({ params }: { params: Promise<{ la
                         <p className="mt-1 text-xs font-semibold">{booking.status === "WAITING_CONFIRMATION" ? copy.paid : statusLabel(booking.status)}</p>
                       </div>
                       {booking.status === "WAITING_CONFIRMATION" && (
-                        <ConfirmBookingButton
-                          bookingId={booking.id}
-                          lang={lang}
-                          ticketCode={booking.ticketCode}
-                          totalPrice={booking.totalPrice}
-                        />
+                        <div className="flex flex-wrap gap-2">
+                      <ConfirmBookingButton
+                        bookingId={booking.id}
+                        lang={lang}
+                        ticketCode={booking.ticketCode}
+                        totalPrice={booking.totalPrice}
+                      />
+                      <RejectBookingButton bookingId={booking.id} lang={lang} />
+                        </div>
                       )}
                     </div>
                   ))}

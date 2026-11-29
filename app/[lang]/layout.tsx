@@ -1,9 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
+import Script from "next/script";
 import { notFound } from "next/navigation";
 import { LocaleProvider } from "@/components/LocaleProvider";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
+import { PageMotion } from "@/components/PageMotion";
+import { ScrollToTop } from "@/components/ScrollToTop";
 import "leaflet/dist/leaflet.css";
 import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
@@ -77,12 +80,12 @@ export default async function RootLayout({
 
   const dict = await dictionaries[lang]();
   const session = await getSession();
-  let currentUser: { role: string; fullName: string; balance: number } | null = null;
-  if (session) {
+  let currentUser: { id: string; phone: string; role: string; fullName: string; balance: number; verified: boolean } | null = null;
+  if (session && !session.userId.startsWith("local-")) {
     try {
       currentUser = await prisma.user.findUnique({
         where: { id: session.userId },
-        select: { role: true, fullName: true, balance: true },
+        select: { id: true, phone: true, role: true, fullName: true, balance: true, verified: true },
       });
     } catch {
       currentUser = null;
@@ -95,28 +98,32 @@ export default async function RootLayout({
       className={`${jakarta.variable} h-full antialiased`}
       suppressHydrationWarning
     >
-      <head>
-        <script
+      <body className="min-h-full flex flex-col bg-[var(--background)] text-[var(--foreground)]">
+        <Script
+          id="gettik-theme-bootstrap"
+          strategy="beforeInteractive"
           dangerouslySetInnerHTML={{
             __html: `(function(){try{var t=localStorage.getItem("gettik-theme");if(t==="dark"||t==="light"){document.documentElement.dataset.theme=t}else{document.documentElement.dataset.theme=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"};var l=localStorage.getItem("gettik-locale");if(l==="kg"||l==="ru"||l==="en"){document.documentElement.dataset.locale=l}}catch(e){}})();`,
           }}
         />
-      </head>
-      <body className="min-h-full flex flex-col bg-[var(--background)] text-[var(--foreground)]">
         <LocaleProvider dict={dict} locale={lang as Locale}>
           <Header
             user={
               currentUser
                 ? {
                     role: currentUser.role as "PASSENGER" | "DRIVER",
+                    id: currentUser.id,
+                    phone: currentUser.phone,
                     fullName: currentUser.fullName,
                     balance: currentUser.balance,
+                    verified: currentUser.verified,
                   }
                 : null
             }
           />
-          {children}
+          <PageMotion>{children}</PageMotion>
           <Footer locale={lang as Locale} />
+          <ScrollToTop />
         </LocaleProvider>
       </body>
     </html>

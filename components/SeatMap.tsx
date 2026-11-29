@@ -34,7 +34,7 @@ export function SeatMap({
     en: { scheme: "Seat layout", free: "Available", selected: "Selected", occupied: "Occupied", driver: "Driver", seats: "Seats", seat: "Seat" },
   }[locale];
   return (
-    <div className="rounded-2xl border border-[var(--border)] bg-[var(--soft)] p-4">
+    <div className="seatmap-3d rounded-2xl border border-[var(--border)] bg-[var(--soft)] p-4">
       <div className="mb-3 flex items-center justify-between">
         <p className="text-sm font-bold">{text.scheme}</p>
         <div className="flex gap-3 text-[10px] font-semibold text-[var(--muted)]">

@@ -2,9 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import type { Locale } from "@/app/[lang]/dictionaries-shared";
+import { plural, type Locale } from "@/app/[lang]/dictionaries-shared";
 import { payForTrip } from "@/lib/actions/trips";
-import { useTrips } from "./LocaleProvider";
+import { MotionGrid } from "./MotionGrid";
+import { useTranslations, useTrips } from "./LocaleProvider";
 import { SeatMap, type SeatMapMode } from "./SeatMap";
 
 export type PublicTrip = {
@@ -15,6 +16,7 @@ export type PublicTrip = {
   departureTime: string;
   availableSeats: number;
   price: number;
+  comment?: string | null;
   parcelPrice: number;
   pickupPoint: string;
   vehicleType: string;
@@ -33,49 +35,52 @@ export type PublicTrip = {
   };
 };
 
-const uiCopy = {
-    kg: {
-      from: "Кайдан", to: "Кайда", date: "Күнү", seats: "Орундар", type: "Түрү",
-      passenger: "Жүргүнчү", parcel: "Посылка", search: "Издөө", live: "Актуалдуу сапарлар",
-      allCities: "Бардык шаарлар", noTrips: "Тандалган күнгө каттам табылган жок.",
-      alternatives: "Жакын күндөрдөгү каттамдар", urgent: "Шашылыш · жакынкы сапар",
-      pickup: "Алып кетүү", vehicle: "Унаа", verified: "Текшерилген айдоочу",
-      book: "Орун алуу / Посылка", booking: "Брондоо", selectedSeats: "Тандалган орундар",
-      notSelected: "Тандала элек", login: "Кирүү / Катталуу", submitBooking: "Брондоо өтүнүчүн жөнөтүү", close: "Жабуу",
-      tripCount: "каттам", seatsAvailable: "бош орун", parcelPrice: "Посылка",
-      baggage: "Багаж бар", ac: "Кондиционер бар", day: "күн", hero: "Кыргызстан боюнча ишенимдүү сапарлар",
-      subtitle: "Жүргүнчү, такси, микроавтобус жана посылка жеткирүү кызматтарын бир жерден табыңыз.",
-    },
-    ru: {
-      from: "Откуда", to: "Куда", date: "Дата", seats: "Места", type: "Тип",
-      passenger: "Пассажир", parcel: "Посылка", search: "Поиск", live: "Актуальные поездки",
-      allCities: "Все города", noTrips: "На выбранную дату поездок не найдено.",
-      alternatives: "Ближайшие доступные даты", urgent: "Срочно · ближайшая поездка",
-      pickup: "Точка посадки", vehicle: "Авто", verified: "Проверенный водитель",
-      book: "Выбрать место / Посылка", booking: "Бронирование", selectedSeats: "Выбранные места",
-      notSelected: "Не выбрано", login: "Войти / Зарегистрироваться", submitBooking: "Отправить запрос на бронирование", close: "Закрыть",
-      tripCount: "поездок", seatsAvailable: "свободно", parcelPrice: "Посылка",
-      baggage: "Багаж", ac: "Кондиционер", day: "дн.", hero: "Удобные поездки по Кыргызстану",
-      subtitle: "Находите поездки на такси, микроавтобусах и автобусах, а также отправляйте посылки.",
-    },
-    en: {
-      from: "From", to: "To", date: "Date", seats: "Seats", type: "Type",
-      passenger: "Passenger", parcel: "Parcel", search: "Search", live: "Available trips",
-      allCities: "All cities", noTrips: "No trips found for the selected date.",
-      alternatives: "Nearby available dates", urgent: "Urgent · departing soon",
-      pickup: "Pickup point", vehicle: "Vehicle", verified: "Verified driver",
-      book: "Select seat / Parcel", booking: "Booking", selectedSeats: "Selected seats",
-      notSelected: "Not selected", login: "Sign in / Sign up", submitBooking: "Send booking request", close: "Close",
-      tripCount: "trips", seatsAvailable: "seats free", parcelPrice: "Parcel",
-      baggage: "Luggage", ac: "Air conditioning", day: "days", hero: "Easy rides across Kyrgyzstan",
-      subtitle: "Find taxis, minivans and buses, or send a parcel across the country.",
-    },
-};
-
 function dateOffset(offset: number) {
-  const date = new Date();
-  date.setDate(date.getDate() + offset);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Bishkek",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const year = Number(parts.find((part) => part.type === "year")?.value);
+  const month = Number(parts.find((part) => part.type === "month")?.value);
+  const day = Number(parts.find((part) => part.type === "day")?.value);
+  const date = new Date(Date.UTC(year, month - 1, day + offset));
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`;
+}
+
+const fallbackDepartures = [
+  { time: "10:00", car: "Honda Fit", type: "SEDAN" as const, seats: 3, price: 900 },
+  { time: "14:00", car: "Intercity bus", type: "BUS" as const, seats: 18, price: 750 },
+  { time: "18:00", car: "Daewoo Nexia", type: "SEDAN" as const, seats: 3, price: 850 },
+];
+
+function createFallbackTrips(from: string, to: string, date: string, count: number, pickupPoint: string): PublicTrip[] {
+  return fallbackDepartures.slice(0, count).map((departure, index) => ({
+    id: `local-schedule-${encodeURIComponent(from)}-${encodeURIComponent(to)}-${date}-${index}`,
+    fromCity: from,
+    toCity: to,
+    date,
+    departureTime: departure.time,
+    availableSeats: departure.seats,
+    price: departure.price,
+    parcelPrice: Math.ceil(departure.price * 0.7),
+    pickupPoint,
+    vehicleType: departure.type,
+    seatMap: departure.type,
+    urgent: false,
+    occupiedSeats: [],
+    driver: {
+      id: `schedule-driver-${index}`,
+      fullName: ["А. Садыков", "Н. Асанова", "Б. Омурбеков"][index],
+      phone: "+996 700 000 000",
+      carModel: departure.car,
+      carNumber: null,
+      paymentDetails: "MBank",
+      verified: true,
+      rating: 4.9,
+    },
+  }));
 }
 
 function createDemoTrips(): PublicTrip[] {
@@ -87,23 +92,36 @@ function createDemoTrips(): PublicTrip[] {
   ];
 }
 
-function vehicleName(vehicleType: string, locale: Locale) {
+function vehicleName(
+  vehicleType: string,
+  names: { sedan: string; minivan: string; bus: string; sprinter: string },
+) {
   const normalized = vehicleType.toLocaleLowerCase();
-  if (normalized.includes("sprinter")) return "Sprinter";
-  if (normalized.includes("автобус") || normalized.includes("bus")) {
-    return locale === "kg" ? "Автобус" : locale === "ru" ? "Автобус" : "Bus";
-  }
+  if (normalized.includes("sprinter") || normalized.includes("спринтер")) return names.sprinter;
+  if (normalized.includes("автобус") || normalized.includes("bus")) return names.bus;
   if (normalized.includes("микроавтобус") || normalized.includes("минивэн") || normalized.includes("minivan")) {
-    return locale === "kg" ? "Минивэн" : locale === "ru" ? "Минивэн" : "Minivan";
+    return names.minivan;
   }
-  return locale === "kg" ? "Седан" : locale === "ru" ? "Седан" : "Sedan";
+  return names.sedan;
 }
 
-function vehicleSummary(mode: SeatMapMode, locale: Locale) {
+function vehicleSummary(mode: SeatMapMode, template: string) {
   const capacity = mode === "SEDAN" ? 4 : mode === "MINIVAN" ? 6 : mode === "SPRINTER" ? 15 : 30;
-  if (locale === "kg") return `${capacity} орундуу салон · багаж жана кондиционер боюнча айдоочудан тактаңыз`;
-  if (locale === "ru") return `${capacity} мест · наличие багажа и кондиционера уточняйте у водителя`;
-  return `${capacity} seats · confirm luggage and air conditioning with the driver`;
+  return template.replace("{capacity}", String(capacity));
+}
+
+function pickupPointName(
+  value: string,
+  labels: { busStation: string; westernBusStation: string; oshBazaar: string; karakolBusStation: string },
+) {
+  const normalized = value.toLocaleLowerCase();
+  if (normalized.includes("батыш") || normalized.includes("western")) return labels.westernBusStation;
+  if (normalized.includes("ош базары") || normalized.includes("osh bazaar")) return labels.oshBazaar;
+  if ((normalized.includes("карак") && normalized.includes("автобек")) || normalized.includes("karakol")) {
+    return labels.karakolBusStation;
+  }
+  if (normalized.includes("автовокзал") || normalized.includes("bus station")) return labels.busStation;
+  return value;
 }
 
 export function TripSearchClient({
@@ -112,7 +130,6 @@ export function TripSearchClient({
   trips,
   initialFrom = "",
   initialTo = "",
-  initialDate = "",
   initialType = "PASSENGER",
   initialSeats = 1,
   listingOnly = false,
@@ -122,22 +139,16 @@ export function TripSearchClient({
   trips: PublicTrip[];
   initialFrom?: string;
   initialTo?: string;
-  initialDate?: string;
   initialType?: "PASSENGER" | "PARCEL";
   initialSeats?: number;
   listingOnly?: boolean;
 }) {
   const router = useRouter();
+  const dict = useTranslations();
   const { trips: storedTrips, tickets, saveTickets, hasLocalSession } = useTrips();
-  const t = uiCopy[locale];
+  const t = dict.tripListing;
   const [from, setFrom] = useState(initialFrom);
   const [to, setTo] = useState(initialTo);
-  const [date, setDate] = useState(() => {
-    if (initialDate) return initialDate;
-    if (!listingOnly) return "";
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  });
   const [seatsNeeded, setSeatsNeeded] = useState(initialSeats);
   const [type, setType] = useState<"PASSENGER" | "PARCEL">(initialType);
   const [selected, setSelected] = useState<PublicTrip | null>(null);
@@ -157,6 +168,7 @@ export function TripSearchClient({
       departureTime: trip.departureTime,
       availableSeats: Math.max(0, Number(trip.availableSeats ?? trip.totalSeats ?? 4) - pendingSeats),
       price: trip.price,
+      comment: trip.comment ?? null,
       parcelPrice: Number(trip.parcelPrice ?? Math.ceil(trip.price * 0.7)),
       pickupPoint: trip.pickupPoint || "Батыш автобекети",
       vehicleType: trip.vehicleType || "Седан",
@@ -183,22 +195,10 @@ export function TripSearchClient({
     ...localTrips,
     ...(trips.length === 0 && localTrips.length === 0 ? createDemoTrips() : []),
   ];
-  const cityNames: Record<string, string> = locale === "en"
-    ? {
-        "Бишкек": "Bishkek", "Нарын": "Naryn", "Ош": "Osh", "Жалал-Абад": "Jalal-Abad",
-        "Каракол": "Karakol", "Талас": "Talas", "Баткен": "Batken",
-        "Чолпон-Ата": "Cholpon-Ata", "Балыкчы": "Balykchy", "Кочкор": "Kochkor",
-      }
-    : locale === "ru"
-      ? {
-          "Бишкек": "Бишкек", "Нарын": "Нарын", "Ош": "Ош", "Жалал-Абад": "Джалал-Абад",
-          "Каракол": "Каракол", "Талас": "Талас", "Баткен": "Баткен",
-          "Чолпон-Ата": "Чолпон-Ата", "Балыкчы": "Балыкчы", "Кочкор": "Кочкор",
-        }
-      : Object.fromEntries(cities.map((city) => [city, city]));
+  const cityNames: Record<string, string> = t.cities;
 
   useEffect(() => {
-    if (initialFrom || initialTo || initialDate || initialType !== "PASSENGER" || initialSeats !== 1) return;
+    if (initialFrom || initialTo || initialType !== "PASSENGER" || initialSeats !== 1) return;
     const saved = localStorage.getItem("gettik-search");
     if (!saved) return;
     const timeout = window.setTimeout(() => {
@@ -206,13 +206,11 @@ export function TripSearchClient({
         const parsed = JSON.parse(saved) as {
           from?: string;
           to?: string;
-          date?: string;
           seatsNeeded?: number;
           type?: "PASSENGER" | "PARCEL";
         };
         setFrom(parsed.from ?? "");
         setTo(parsed.to ?? "");
-        setDate(parsed.date ?? "");
         setSeatsNeeded(parsed.seatsNeeded ?? 1);
         setType(parsed.type ?? "PASSENGER");
       } catch {
@@ -220,7 +218,7 @@ export function TripSearchClient({
       }
     }, 0);
     return () => window.clearTimeout(timeout);
-  }, [initialFrom, initialTo, initialDate, initialSeats, initialType]);
+  }, [initialFrom, initialTo, initialSeats, initialType]);
 
 
   const routeTrips = allTrips.filter((trip) =>
@@ -228,13 +226,22 @@ export function TripSearchClient({
     (!to || trip.toCity.toLowerCase().includes(to.toLowerCase())) &&
     trip.availableSeats >= seatsNeeded,
   );
+  const fallbackFrom = from || cities[0];
+  const fallbackTo = to || cities[2];
+  const dayGroups = ([0, 1, 2] as const).map((offset) => {
+    const date = dateOffset(offset);
+    const dayTrips = routeTrips.filter((trip) => trip.date === date);
+    const missingCount = Math.max(0, 3 - dayTrips.length);
+    return {
+      date,
+      label: t.days[offset],
+      trips: [...dayTrips, ...createFallbackTrips(fallbackFrom, fallbackTo, date, missingCount, t.pickupPoints.busStation)],
+    };
+  });
+  const displayedCount = dayGroups.reduce((count, group) => count + group.trips.length, 0);
+  const [date, setDate] = useState("");
   const displayed = routeTrips.filter((trip) => !date || trip.date === date);
-  const alternatives = displayed.length === 0 && date
-    ? routeTrips
-        .filter((trip) => trip.date !== date)
-        .sort((a, b) => Math.abs(new Date(a.date).getTime() - new Date(date).getTime()) - Math.abs(new Date(b.date).getTime() - new Date(date).getTime()))
-        .slice(0, 3)
-    : [];
+  const alternatives = [];
   const priceFor = (trip: PublicTrip) => type === "PARCEL" ? trip.parcelPrice : trip.price;
 
   function formatDate(value: string) {
@@ -250,10 +257,9 @@ export function TripSearchClient({
     const params = new URLSearchParams();
     if (from) params.set("from", from);
     if (to) params.set("to", to);
-    if (date) params.set("date", date);
     params.set("seats", String(seatsNeeded));
     params.set("type", type);
-    localStorage.setItem("gettik-search", JSON.stringify({ from, to, date, seatsNeeded, type }));
+    localStorage.setItem("gettik-search", JSON.stringify({ from, to, seatsNeeded, type }));
     router.push(`/${locale}/trips${params.size ? `?${params}` : ""}`);
   }
 
@@ -274,6 +280,7 @@ export function TripSearchClient({
       type,
       status: "WAITING_CONFIRMATION",
       createdAt: new Date().toISOString(),
+      demo: selected.id.startsWith("demo-") || selected.id.startsWith("local-") || !isAuthenticated,
     }]);
     setSelected(null);
     router.push(`/${locale}/my-tickets`);
@@ -306,35 +313,31 @@ export function TripSearchClient({
             </p>
           </div>
 
-          <form onSubmit={submitSearch} className="mt-9 grid gap-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3 shadow-xl md:grid-cols-2 lg:grid-cols-[1fr_1fr_170px_150px_170px_auto]">
+          <form onSubmit={submitSearch} className="mt-9 grid gap-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3 shadow-xl md:grid-cols-2 lg:grid-cols-[1fr_1fr_150px_170px_auto]">
             {[
-              { label: t.from, value: from, set: setFrom },
-              { label: t.to, value: to, set: setTo },
+              { label: t.filter.from, value: from, set: setFrom },
+              { label: t.filter.to, value: to, set: setTo },
             ].map((field) => (
               <label key={field.label} className="rounded-xl bg-[var(--soft)] px-4 py-2">
                 <span className="block text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">{field.label}</span>
                 <select value={field.value} onChange={(event) => field.set(event.target.value)} className="mt-1 w-full bg-transparent font-semibold text-[var(--foreground)] outline-none">
-                    <option value="">{t.allCities}</option>
+                    <option value="">{t.filter.allCities}</option>
                     {cities.map((city) => <option key={city} value={city}>{cityNames[city]}</option>)}
                 </select>
               </label>
             ))}
             <label className="rounded-xl bg-[var(--soft)] px-4 py-2">
-              <span className="block text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">{t.date}</span>
-              <input type="date" value={date} onChange={(event) => setDate(event.target.value)} className="mt-1 w-full bg-transparent font-semibold text-[var(--foreground)] outline-none" />
-            </label>
-            <label className="rounded-xl bg-[var(--soft)] px-4 py-2">
-              <span className="block text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">{t.seats}</span>
+              <span className="block text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">{t.filter.seats}</span>
               <input type="number" min={1} max={35} value={seatsNeeded} onChange={(event) => setSeatsNeeded(Math.max(1, Number(event.target.value) || 1))} className="mt-1 w-full bg-transparent font-semibold text-[var(--foreground)] outline-none" />
             </label>
             <label className="rounded-xl bg-[var(--soft)] px-4 py-2">
-              <span className="block text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">{t.type}</span>
+              <span className="block text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">{t.filter.type}</span>
               <select value={type} onChange={(event) => setType(event.target.value as "PASSENGER" | "PARCEL")} className="mt-1 w-full bg-transparent font-semibold text-[var(--foreground)] outline-none">
-                <option value="PASSENGER">{t.passenger}</option>
-                <option value="PARCEL">{t.parcel}</option>
+                <option value="PASSENGER">{t.filter.passenger}</option>
+                <option value="PARCEL">{t.filter.parcel}</option>
               </select>
             </label>
-            <button className="rounded-xl bg-gradient-to-r from-[#6D28D9] to-[#8B5CF6] px-7 py-4 font-bold text-white shadow-lg shadow-violet-500/20">{t.search}</button>
+            <button className="rounded-xl bg-gradient-to-r from-[#6D28D9] to-[#8B5CF6] px-7 py-4 font-bold text-white shadow-lg shadow-violet-500/20">{t.filter.search}</button>
           </form>
         </div>
       </section>
@@ -342,31 +345,83 @@ export function TripSearchClient({
 
       <section className={`mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8 ${listingOnly ? "pt-10" : ""}`}>
         {listingOnly && (
-          <form onSubmit={submitSearch} className="mb-8 grid gap-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3 shadow-lg md:grid-cols-2 lg:grid-cols-[1fr_1fr_170px_150px_170px_auto]">
+          <form onSubmit={submitSearch} className="mb-8 grid gap-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3 shadow-lg md:grid-cols-2 lg:grid-cols-[1fr_1fr_150px_170px_auto]">
             {[
-              { label: t.from, value: from, set: setFrom },
-              { label: t.to, value: to, set: setTo },
+              { label: t.filter.from, value: from, set: setFrom },
+              { label: t.filter.to, value: to, set: setTo },
             ].map((field) => (
               <label key={field.label} className="rounded-xl bg-[var(--soft)] px-4 py-2">
                 <span className="block text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">{field.label}</span>
                 <select value={field.value} onChange={(event) => field.set(event.target.value)} className="mt-1 w-full bg-transparent font-semibold text-[var(--foreground)] outline-none">
-                  <option value="">{t.allCities}</option>
+                  <option value="">{t.filter.allCities}</option>
                   {cities.map((city) => <option key={city} value={city}>{cityNames[city]}</option>)}
                 </select>
               </label>
             ))}
-            <label className="rounded-xl bg-[var(--soft)] px-4 py-2"><span className="block text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">{t.date}</span><input type="date" value={date} onChange={(event) => setDate(event.target.value)} className="mt-1 w-full bg-transparent font-semibold text-[var(--foreground)] outline-none" /></label>
-            <label className="rounded-xl bg-[var(--soft)] px-4 py-2"><span className="block text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">{t.seats}</span><input type="number" min={1} max={35} value={seatsNeeded} onChange={(event) => setSeatsNeeded(Math.max(1, Number(event.target.value) || 1))} className="mt-1 w-full bg-transparent font-semibold text-[var(--foreground)] outline-none" /></label>
-            <label className="rounded-xl bg-[var(--soft)] px-4 py-2"><span className="block text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">{t.type}</span><select value={type} onChange={(event) => setType(event.target.value as "PASSENGER" | "PARCEL")} className="mt-1 w-full bg-transparent font-semibold text-[var(--foreground)] outline-none"><option value="PASSENGER">{t.passenger}</option><option value="PARCEL">{t.parcel}</option></select></label>
-            <button className="rounded-xl bg-gradient-to-r from-[#5B21B6] to-[#7C3AED] px-7 py-4 font-bold text-white">{t.search}</button>
+            <label className="rounded-xl bg-[var(--soft)] px-4 py-2"><span className="block text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">{t.filter.seats}</span><input type="number" min={1} max={35} value={seatsNeeded} onChange={(event) => setSeatsNeeded(Math.max(1, Number(event.target.value) || 1))} className="mt-1 w-full bg-transparent font-semibold text-[var(--foreground)] outline-none" /></label>
+            <label className="rounded-xl bg-[var(--soft)] px-4 py-2"><span className="block text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">{t.filter.type}</span><select value={type} onChange={(event) => setType(event.target.value as "PASSENGER" | "PARCEL")} className="mt-1 w-full bg-transparent font-semibold text-[var(--foreground)] outline-none"><option value="PASSENGER">{t.filter.passenger}</option><option value="PARCEL">{t.filter.parcel}</option></select></label>
+            <button className="rounded-xl bg-gradient-to-r from-[#5B21B6] to-[#7C3AED] px-7 py-4 font-bold text-white">{t.filter.search}</button>
           </form>
         )}
+        <div className="mb-8">
+          <div className="mb-5 flex items-end justify-between">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#7C3AED]">{t.sectionEyebrow}</p>
+              <h2 className="mt-1 text-2xl font-bold">{t.sectionTitle}</h2>
+            </div>
+            <span className="text-sm text-[var(--muted)]">{displayedCount} {plural(displayedCount, dict.plural.trip as [string, string, string])}</span>
+          </div>
+          <div className="space-y-10">
+            {dayGroups.map((group) => (
+              <section key={group.date} aria-label={group.label}>
+                <div className="mb-4 flex items-baseline justify-between">
+                  <h3 className="text-xl font-bold text-[var(--foreground)]">{group.label}</h3>
+                  <span className="text-sm text-[var(--muted)]">{formatDate(group.date)}</span>
+                </div>
+                <MotionGrid className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  {group.trips.map((trip) => (
+                    <article key={trip.id} className="trip-card-3d flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-lg transition duration-200">
+                      {trip.urgent && <div className="bg-[#7C3AED] px-4 py-1.5 text-center text-xs font-bold text-white">{t.urgent}</div>}
+                      <div className="flex flex-1 flex-col p-5">
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className="text-lg font-bold">{cityNames[trip.fromCity] || trip.fromCity} → {cityNames[trip.toCity] || trip.toCity}</p>
+                            <p className="mt-1 text-sm text-[var(--muted)]">{trip.departureTime}</p>
+                          </div>
+                          <p className="shrink-0 text-right text-xl font-bold text-[#6D28D9]">{priceFor(trip)} {dict.common.currency}</p>
+                        </div>
+                        <div className="mt-4 rounded-xl bg-[var(--soft)] p-3 text-sm">
+                          <p><span className="text-[var(--muted)]">{t.pickup}:</span> <b>{pickupPointName(trip.pickupPoint, t.pickupPoints)}</b></p>
+                          <p className="mt-1"><span className="text-[var(--muted)]">{t.vehicle}:</span> <b>{vehicleName(trip.vehicleType, t.vehicleNames)} · {trip.driver.carModel || trip.vehicleType}</b></p>
+                          <p className="mt-2 text-xs text-[var(--muted)]">{vehicleSummary(trip.seatMap, t.vehicleSummary)}</p>
+                          {trip.comment && <p className="mt-2 text-sm text-[var(--muted)]">{trip.comment}</p>}
+                        </div>
+                        <div className="mt-4 flex items-center justify-between">
+                          <div>
+                            <p className="font-bold">{trip.driver.fullName}</p>
+                            <p className="text-xs text-[var(--muted)]">★ {trip.driver.rating} {trip.driver.verified && `· ${t.verified}`}</p>
+                          </div>
+                          <span className="rounded-full bg-[#DCFCE7] px-3 py-1 text-xs font-bold text-[#166534]">{trip.availableSeats} {plural(trip.availableSeats, t.seatsAvailable as [string, string, string])}</span>
+                        </div>
+                        <p className="mt-3 text-sm text-[var(--muted)]">{t.filter.parcel}: <b className="text-[var(--foreground)]">{trip.parcelPrice} {dict.common.currency}</b></p>
+                        <button type="button" onClick={() => openBooking(trip)} className="mt-auto w-full rounded-xl bg-gradient-to-r from-[#6D28D9] to-[#8B5CF6] py-3 font-bold text-white">
+                          {t.book}
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </MotionGrid>
+              </section>
+            ))}
+          </div>
+        </div>
+        {false && (<>
         <div className="mb-5 flex items-end justify-between">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#7C3AED]">{locale === "kg" ? "Жандуу сунуштар" : locale === "ru" ? "Новые предложения" : "Latest offers"}</p>
-            <h2 className="mt-1 text-2xl font-bold">{t.live}</h2>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#7C3AED]">{t.sectionEyebrow}</p>
+            <h2 className="mt-1 text-2xl font-bold">{t.sectionTitle}</h2>
           </div>
-          <span className="text-sm text-[var(--muted)]">{displayed.length} {t.tripCount}</span>
+          <span className="text-sm text-[var(--muted)]">{displayed.length} {plural(displayed.length, dict.plural.trip as [string, string, string])}</span>
         </div>
         {displayed.length === 0 ? (
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 text-[var(--muted)] shadow-lg">
@@ -390,7 +445,7 @@ export function TripSearchClient({
                     >
                       <p className="font-bold text-[var(--foreground)]">{formatDate(trip.date)} · {trip.departureTime}</p>
                       <p className="mt-1 text-sm">{cityNames[trip.fromCity] || trip.fromCity} → {cityNames[trip.toCity] || trip.toCity}</p>
-                      <p className="mt-2 text-sm font-semibold text-[#6D28D9]">{priceFor(trip)} сом · {trip.availableSeats} {t.seatsAvailable}</p>
+                      <p className="mt-2 text-sm font-semibold text-[#6D28D9]">{priceFor(trip)} {dict.common.currency} · {trip.availableSeats} {plural(trip.availableSeats, t.seatsAvailable as [string, string, string])}</p>
                     </button>
                   ))}
                 </div>
@@ -408,21 +463,21 @@ export function TripSearchClient({
                       <p className="text-lg font-bold">{cityNames[trip.fromCity] || trip.fromCity} → {cityNames[trip.toCity] || trip.toCity}</p>
                       <p className="mt-1 text-sm text-[var(--muted)]">{formatDate(trip.date)} · {trip.departureTime}</p>
                     </div>
-                    <p className="shrink-0 text-right text-xl font-bold text-[#6D28D9]">{priceFor(trip)} сом</p>
+                    <p className="shrink-0 text-right text-xl font-bold text-[#6D28D9]">{priceFor(trip)} {dict.common.currency}</p>
                   </div>
                   <div className="mt-4 rounded-xl bg-[var(--soft)] p-3 text-sm">
-                    <p><span className="text-[var(--muted)]">{t.pickup}:</span> <b>{trip.pickupPoint}</b></p>
-                    <p className="mt-1"><span className="text-[var(--muted)]">{t.vehicle}:</span> <b>{vehicleName(trip.vehicleType, locale)} · {trip.driver.carModel || trip.vehicleType}</b></p>
-                    <p className="mt-2 text-xs text-[var(--muted)]">{vehicleSummary(trip.seatMap, locale)}</p>
+                    <p><span className="text-[var(--muted)]">{t.pickup}:</span> <b>{pickupPointName(trip.pickupPoint, t.pickupPoints)}</b></p>
+                    <p className="mt-1"><span className="text-[var(--muted)]">{t.vehicle}:</span> <b>{vehicleName(trip.vehicleType, t.vehicleNames)} · {trip.driver.carModel || trip.vehicleType}</b></p>
+                    <p className="mt-2 text-xs text-[var(--muted)]">{vehicleSummary(trip.seatMap, t.vehicleSummary)}</p>
                   </div>
                   <div className="mt-4 flex items-center justify-between">
                     <div>
                       <p className="font-bold">{trip.driver.fullName}</p>
                       <p className="text-xs text-[var(--muted)]">★ {trip.driver.rating} {trip.driver.verified && `· ${t.verified}`}</p>
                     </div>
-                    <span className="rounded-full bg-[#DCFCE7] px-3 py-1 text-xs font-bold text-[#166534]">{trip.availableSeats} {t.seatsAvailable}</span>
+                    <span className="rounded-full bg-[#DCFCE7] px-3 py-1 text-xs font-bold text-[#166534]">{trip.availableSeats} {plural(trip.availableSeats, t.seatsAvailable as [string, string, string])}</span>
                   </div>
-                  <p className="mt-3 text-sm text-[var(--muted)]">{t.parcelPrice}: <b className="text-[var(--foreground)]">{trip.parcelPrice} сом</b></p>
+                  <p className="mt-3 text-sm text-[var(--muted)]">{t.filter.parcel}: <b className="text-[var(--foreground)]">{trip.parcelPrice} {dict.common.currency}</b></p>
                   <button type="button" onClick={() => openBooking(trip)} className="mt-4 w-full rounded-xl bg-gradient-to-r from-[#6D28D9] to-[#8B5CF6] py-3 font-bold text-white">
                     {t.book}
                   </button>
@@ -431,11 +486,12 @@ export function TripSearchClient({
             ))}
           </div>
         )}
+        </>)}
       </section>
 
       {selected && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#120F1D]/70 p-4" role="dialog" aria-modal="true">
-          <div className="my-4 w-full max-w-lg rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-2xl">
+          <div className="modal-3d-panel my-4 w-full max-w-lg rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-2xl">
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-xs font-bold uppercase text-[#7C3AED]">{t.booking}</p>
@@ -444,8 +500,8 @@ export function TripSearchClient({
               <button type="button" onClick={() => setSelected(null)} aria-label={t.close} title={t.close} className="h-9 w-9 rounded-full bg-[var(--soft)] text-xl">×</button>
             </div>
             <div className="mt-4 grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => setType("PASSENGER")} className={`rounded-xl border px-3 py-2.5 text-sm font-bold ${type === "PASSENGER" ? "border-[#7C3AED] bg-[#EDE9FE] text-[#6D28D9]" : "border-[var(--border)]"}`}>{t.passenger}</button>
-              <button type="button" onClick={() => setType("PARCEL")} className={`rounded-xl border px-3 py-2.5 text-sm font-bold ${type === "PARCEL" ? "border-[#7C3AED] bg-[#EDE9FE] text-[#6D28D9]" : "border-[var(--border)]"}`}>{t.parcel}</button>
+              <button type="button" onClick={() => setType("PASSENGER")} className={`rounded-xl border px-3 py-2.5 text-sm font-bold ${type === "PASSENGER" ? "border-[#7C3AED] bg-[#EDE9FE] text-[#6D28D9]" : "border-[var(--border)]"}`}>{t.filter.passenger}</button>
+              <button type="button" onClick={() => setType("PARCEL")} className={`rounded-xl border px-3 py-2.5 text-sm font-bold ${type === "PARCEL" ? "border-[#7C3AED] bg-[#EDE9FE] text-[#6D28D9]" : "border-[var(--border)]"}`}>{t.filter.parcel}</button>
             </div>
             <div className="mt-4">
               <SeatMap mode={selected.seatMap} occupied={selected.occupiedSeats} selected={selectedSeats} onToggle={toggleSeat} locale={locale} />
@@ -455,7 +511,7 @@ export function TripSearchClient({
                 <p className="text-xs text-[var(--muted)]">{t.selectedSeats}</p>
                 <p className="font-bold">{selectedSeats.join(", ") || t.notSelected}</p>
               </div>
-              <p className="text-xl font-bold text-[#6D28D9]">{unitPrice * selectedSeats.length} сом</p>
+              <p className="text-xl font-bold text-[#6D28D9]">{unitPrice * selectedSeats.length} {dict.common.currency}</p>
             </div>
             {isAuthenticated && !selected.id.startsWith("demo-") && !selected.id.startsWith("local-") ? (
               <form action={payForTrip} className="mt-4">
@@ -464,7 +520,7 @@ export function TripSearchClient({
                 <input type="hidden" name="seatNumbers" value={JSON.stringify(selectedSeats)} />
                 <input type="hidden" name="bookingType" value={type} />
                 <button disabled={selectedSeats.length !== seatsNeeded} className="w-full rounded-xl bg-[#7C3AED] py-3 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">
-                  {t.submitBooking} · {selected.driver.paymentDetails || "—"}
+                  {t.submitBooking}
                 </button>
               </form>
             ) : (selected.id.startsWith("demo-") || selected.id.startsWith("local-")) && (isAuthenticated || hasLocalSession) ? (

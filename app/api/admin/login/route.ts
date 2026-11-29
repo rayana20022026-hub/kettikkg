@@ -15,10 +15,11 @@ export async function POST(request: NextRequest) {
     }
 
     const adminEmail = process.env.ADMIN_EMAIL;
-    const adminPasswordHash = process.env.ADMIN_PASSWORD_HASH;
     const adminChatId = process.env.TELEGRAM_ADMIN_CHAT_ID;
+    const plainPassword = process.env.ADMIN_PASSWORD;
+    const passwordHash = process.env.ADMIN_PASSWORD_HASH;
 
-    if (!adminEmail || !adminPasswordHash || !adminChatId) {
+    if (!adminEmail || (!plainPassword && !passwordHash) || !adminChatId) {
       console.error("Admin credentials or Telegram chat ID not configured");
       return Response.json(
         { error: "Сервер не настроен. Обратитесь к разработчику." },
@@ -34,8 +35,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Check password
-    const passwordMatch = await bcrypt.compare(password, adminPasswordHash);
+    // Check password: ADMIN_PASSWORD (plain) takes precedence over ADMIN_PASSWORD_HASH (bcrypt)
+    let passwordMatch = false;
+    if (plainPassword) {
+      passwordMatch = password === plainPassword;
+    } else if (passwordHash) {
+      passwordMatch = await bcrypt.compare(password, passwordHash);
+    }
+
     if (!passwordMatch) {
       return Response.json(
         { error: "Неверный email или пароль" },

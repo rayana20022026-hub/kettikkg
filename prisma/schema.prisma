@@ -12,19 +12,31 @@ datasource db {
 }
 
 model User {
-  id             String    @id @default(uuid())
-  fullName       String    @map("full_name")
-  phone          String    @unique
-  password       String
-  role           String    @default("PASSENGER") // "PASSENGER" | "DRIVER"
-  balance        Int       @default(1000)
-  carModel       String?   @map("car_model")
-  carNumber      String?   @map("car_number")
-  totalSeats     Int?      @map("total_seats")
-  paymentDetails String?   @map("payment_details")
-  verified       Boolean   @default(false)
-  rating         Float     @default(5)
-  createdAt      DateTime  @default(now()) @map("created_at")
+  id              String    @id @default(uuid())
+  fullName        String    @map("full_name")
+  phone           String    @unique
+  password        String
+  role            String    @default("PASSENGER") // "PASSENGER" | "DRIVER"
+  balance         Int       @default(1000)
+  carModel        String?   @map("car_model")
+  carNumber       String?   @map("car_number")
+  licenseNumber   String?   @map("license_number")
+  totalSeats      Int?      @map("total_seats")
+  paymentDetails  String?   @map("payment_details")
+  about           String?
+  // Safety profile fields
+  photoUrl        String?   @map("photo_url")
+  licensePhotoUrl String?   @map("license_photo_url")
+  vehicleRegUrl   String?   @map("vehicle_reg_url")
+  emergencyName   String?   @map("emergency_name")
+  emergencyPhone  String?   @map("emergency_phone")
+  // Moderation
+  verified        Boolean   @default(false)
+  driverStatus    String    @default("none") @map("driver_status") // "none" | "pending" | "approved" | "rejected"
+  rejectionReason String?   @map("rejection_reason")
+  isBlocked       Boolean   @default(false) @map("is_blocked")
+  rating          Float     @default(5)
+  createdAt       DateTime  @default(now()) @map("created_at")
 
   tripsAsDriver Trip[]    @relation("DriverTrips")
   bookings      Booking[] @relation("PassengerBookings")
@@ -45,6 +57,7 @@ model Trip {
   parcelPrice    Int       @default(500) @map("parcel_price")
   pickupPoint    String    @default("Батыш автобекети") @map("pickup_point")
   vehicleType    String    @default("Седан") @map("vehicle_type")
+  comment        String?
   seatMap        String    @default("SEDAN") @map("seat_map")
   urgent         Boolean   @default(false)
   status         String    @default("ACTIVE") // "ACTIVE" | "COMPLETED" | "CANCELLED"

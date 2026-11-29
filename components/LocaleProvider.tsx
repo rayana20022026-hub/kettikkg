@@ -22,6 +22,7 @@ export type StoredTrip = {
   totalSeats?: number;
   availableSeats?: number;
   vehicleType?: string;
+  comment?: string;
   seatMap?: string;
   pickupPoint?: string;
   urgent?: boolean;
@@ -33,9 +34,10 @@ export type StoredTicket = {
   route?: string;
   seats?: number[];
   type?: "PASSENGER" | "PARCEL";
-  status?: "WAITING_CONFIRMATION" | "CONFIRMED";
+  status?: "WAITING_CONFIRMATION" | "CONFIRMED" | "REJECTED";
   totalPrice?: number;
   createdAt?: string;
+  demo?: boolean;
 };
 
 type Theme = "light" | "dark";
@@ -51,6 +53,7 @@ type AppContextValue = {
   saveTrips: (trips: StoredTrip[]) => void;
   saveTickets: (tickets: StoredTicket[]) => void;
   hasLocalSession: boolean;
+  localSession: { id?: string; fullName?: string; phone?: string; role?: "PASSENGER" | "DRIVER"; balance?: number; verified?: boolean; licenseNumber?: string; carModel?: string; carNumber?: string } | null;
 };
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -89,13 +92,23 @@ function parseTickets(snapshot: string): StoredTicket[] {
   }
 }
 
-function hasSession(snapshot: string) {
+function parseLocalSession(snapshot: string): AppContextValue["localSession"] {
   try {
     const session: unknown = JSON.parse(snapshot || "null");
-    return isRecord(session) &&
-      (session.role === "PASSENGER" || session.role === "DRIVER");
+    if (!isRecord(session) || (session.role !== "PASSENGER" && session.role !== "DRIVER")) return null;
+    return {
+      fullName: typeof session.fullName === "string" ? session.fullName : undefined,
+      phone: typeof session.phone === "string" ? session.phone : undefined,
+      role: session.role,
+      balance: typeof session.balance === "number" ? session.balance : undefined,
+      verified: session.verified === true,
+      id: typeof session.id === "string" ? session.id : undefined,
+      licenseNumber: typeof session.licenseNumber === "string" ? session.licenseNumber : undefined,
+      carModel: typeof session.carModel === "string" ? session.carModel : undefined,
+      carNumber: typeof session.carNumber === "string" ? session.carNumber : undefined,
+    };
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -194,7 +207,8 @@ export function LocaleProvider({
   );
   const trips = parseTrips(tripsSnapshot);
   const tickets = parseTickets(ticketsSnapshot);
-  const hasLocalSession = hasSession(sessionSnapshot);
+  const localSession = parseLocalSession(sessionSnapshot);
+  const hasLocalSession = Boolean(localSession);
 
   useEffect(() => {
     const storedTheme = localStorage.getItem("gettik-theme");
@@ -244,6 +258,7 @@ export function LocaleProvider({
     saveTrips,
     saveTickets,
     hasLocalSession,
+    localSession,
   }), [
     dict,
     locale,
@@ -255,6 +270,7 @@ export function LocaleProvider({
     saveTrips,
     saveTickets,
     hasLocalSession,
+    localSession,
   ]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
@@ -285,6 +301,6 @@ export function useLanguage() {
 }
 
 export function useTrips() {
-  const { trips, tickets, saveTrips, saveTickets, hasLocalSession } = useAppContext();
-  return { trips, tickets, saveTrips, saveTickets, hasLocalSession };
+  const { trips, tickets, saveTrips, saveTickets, hasLocalSession, localSession } = useAppContext();
+  return { trips, tickets, saveTrips, saveTickets, hasLocalSession, localSession };
 }

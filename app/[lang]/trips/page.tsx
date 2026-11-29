@@ -46,7 +46,7 @@ export default async function TripsPage({
   searchParams,
 }: {
   params: Promise<{ lang: string }>;
-  searchParams: Promise<{ from?: string; to?: string; date?: string; seats?: string; type?: string }>;
+  searchParams: Promise<{ from?: string; to?: string; seats?: string; type?: string }>;
 }) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
@@ -54,9 +54,6 @@ export default async function TripsPage({
   const sp = await searchParams;
   const fromQ = typeof sp?.from === "string" ? sp.from : "";
   const toQ = typeof sp?.to === "string" ? sp.to : "";
-  const dateQ = typeof sp?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.date)
-    ? sp.date
-    : "";
   const typeQ = sp?.type === "PARCEL" ? "PARCEL" : "PASSENGER";
   const seatsQ = typeof sp?.seats === "string" && /^\d+$/.test(sp.seats)
     ? Math.max(1, Math.min(35, Number(sp.seats)))
@@ -64,6 +61,9 @@ export default async function TripsPage({
   await connection();
   const today = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Bishkek" }));
   const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const dayAfterTomorrow = new Date(today);
+  dayAfterTomorrow.setDate(dayAfterTomorrow.getDate() + 2);
+  const lastDateIso = `${dayAfterTomorrow.getFullYear()}-${String(dayAfterTomorrow.getMonth() + 1).padStart(2, "0")}-${String(dayAfterTomorrow.getDate()).padStart(2, "0")}`;
   const session = await getSession();
   let trips: TripRow[] = [];
   try {
@@ -71,7 +71,7 @@ export default async function TripsPage({
       where: {
         status: "ACTIVE",
         availableSeats: { gt: 0 },
-        date: dateQ ? { equals: dateQ } : { gte: todayIso },
+        date: { gte: todayIso, lte: lastDateIso },
         ...(fromQ ? { fromCity: { equals: fromQ, mode: "insensitive" } } : {}),
         ...(toQ ? { toCity: { equals: toQ, mode: "insensitive" } } : {}),
       },
@@ -93,7 +93,6 @@ export default async function TripsPage({
             listingOnly
             initialFrom={fromQ}
             initialTo={toQ}
-            initialDate={dateQ}
             initialType={typeQ}
             initialSeats={seatsQ}
             trips={trips.map((trip) => ({
@@ -109,6 +108,7 @@ export default async function TripsPage({
                   .reduce((count, booking) => count + parseSeatNumbers(booking.seatNumbers).length, 0),
               ),
               price: trip.price,
+              comment: trip.comment,
               parcelPrice: trip.parcelPrice,
               pickupPoint: trip.pickupPoint,
               vehicleType: trip.vehicleType,

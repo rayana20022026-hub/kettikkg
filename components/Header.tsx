@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useSyncExternalStore, useTransition } from "react";
+import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import { usePathname } from "next/navigation";
-import { IconClose, IconMenu } from "./icons";
+import { IconClose, IconMenu, IconMoon, IconSun } from "./icons";
 import { Logo } from "./Logo";
-import { useLanguage, useTheme } from "./LocaleProvider";
+import { useLanguage, useTheme, useTranslations } from "./LocaleProvider";
 import type { Locale } from "@/app/[lang]/dictionaries-shared";
 import { logout } from "@/lib/actions/auth";
 
@@ -15,9 +15,12 @@ const localeSwitcher: { locale: Locale; label: string }[] = [
 ];
 
 export type UserInfo = {
+  id?: string;
+  phone?: string;
   role: "PASSENGER" | "DRIVER";
   fullName: string;
   balance: number;
+  verified?: boolean;
 } | null;
 
 const labels = {
@@ -42,25 +45,92 @@ function getSessionSnapshot() {
 export function Header({ user = null }: { user?: UserInfo }) {
   const { locale, switchLocale } = useLanguage();
   const { theme, toggleTheme } = useTheme();
+  const dict = useTranslations();
   const pathname = usePathname();
   const t = labels[locale];
   const [open, setOpen] = useState(false);
   const sessionSnapshot = useSyncExternalStore(subscribeSession, getSessionSnapshot, () => "");
   const [, startTransition] = useTransition();
+  const [approvedDriverKey, setApprovedDriverKey] = useState<string | null>(null);
+  const [showApprovalNotice, setShowApprovalNotice] = useState(false);
 
   let localUser: UserInfo = null;
   try {
     const saved = JSON.parse(sessionSnapshot || "null") as
-      | { role?: "PASSENGER" | "DRIVER"; fullName?: string; balance?: number }
+      | { id?: string; phone?: string; role?: "PASSENGER" | "DRIVER"; fullName?: string; balance?: number; verified?: boolean }
       | null;
     localUser = saved?.role
-      ? { role: saved.role, fullName: saved.fullName || t.passenger, balance: saved.balance ?? 1000 }
+      ? {
+          id: saved.id,
+          phone: saved.phone,
+          role: saved.role,
+          fullName: saved.fullName || t.passenger,
+          balance: saved.balance ?? 1000,
+          verified: saved.verified === true,
+        }
       : null;
   } catch {
     localUser = null;
   }
 
   const effectiveUser = user ?? localUser;
+  const driverKey = effectiveUser?.id || effectiveUser?.phone || effectiveUser?.fullName || "";
+  const driverApproved = effectiveUser?.role === "DRIVER" &&
+    (effectiveUser.verified === true || approvedDriverKey === driverKey);
+
+  useEffect(() => {
+    if (effectiveUser?.role !== "DRIVER" || !driverKey) return;
+    const noticeKey = `gettik-driver-approval-notice:${driverKey}`;
+    const approvalKey = `gettik-driver-approved:${driverKey}`;
+    let active = true;
+    let timer = 0;
+    const announceApproval = () => {
+      if (!active) return;
+      if (timer) window.clearInterval(timer);
+      setApprovedDriverKey(driverKey);
+      try {
+        localStorage.setItem(approvalKey, "true");
+        if (localStorage.getItem(noticeKey) !== "shown") {
+          localStorage.setItem(noticeKey, "shown");
+          setShowApprovalNotice(true);
+        }
+      } catch {
+        setShowApprovalNotice(true);
+      }
+    };
+
+    if (effectiveUser.verified) {
+      announceApproval();
+      return () => { active = false; };
+    }
+    try {
+      if (localStorage.getItem(approvalKey) === "true") {
+        announceApproval();
+        return () => { active = false; };
+      }
+    } catch {
+      // Continue with the server-side approval check when storage is unavailable.
+    }
+    if (effectiveUser.id?.startsWith("local-")) return;
+
+    const checkApproval = async () => {
+      try {
+        const response = await fetch("/api/driver/status", { cache: "no-store" });
+        if (!response.ok) return;
+        const result = await response.json() as { approved?: boolean };
+        if (result.approved) announceApproval();
+      } catch (error) {
+        console.error("Не удалось проверить статус водителя", error);
+      }
+    };
+
+    void checkApproval();
+    timer = window.setInterval(checkApproval, 15000);
+    return () => {
+      active = false;
+      if (timer) window.clearInterval(timer);
+    };
+  }, [driverKey, effectiveUser?.id, effectiveUser?.role, effectiveUser?.verified]);
   const links = [
     { href: `/${locale}`, label: t.home },
     { href: `/${locale}/trips`, label: t.trips },
@@ -72,10 +142,11 @@ export function Header({ user = null }: { user?: UserInfo }) {
       { href: `/${locale}/my-tickets`, label: locale === "kg" ? "Менин билеттерим" : locale === "ru" ? "Мои билеты" : "My tickets" },
     );
   }
-  if (effectiveUser?.role === "DRIVER") {
+  if (effectiveUser?.role === "DRIVER" && driverApproved) {
     links.push(
-      { href: `/${locale}/create-trip`, label: locale === "kg" ? "Сапар кошуу" : locale === "ru" ? "Добавить поездку" : "Create trip" },
-      { href: `/${locale}/driver-trips`, label: locale === "kg" ? "Менин сапарларым" : locale === "ru" ? "Мои поездки" : "My trips" },
+      { href: `/${locale}/create-trip`, label: "Добавить поездку" },
+      { href: `/${locale}/driver-trips`, label: "Заявки клиентов" },
+      { href: `/${locale}/driver-profile`, label: "Профиль водителя" },
     );
   }
 
@@ -96,11 +167,11 @@ export function Header({ user = null }: { user?: UserInfo }) {
     <button
       type="button"
       onClick={toggleTheme}
-      className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--card)] text-lg transition hover:-translate-y-0.5 hover:shadow-md"
+      className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] transition hover:-translate-y-0.5 hover:shadow-md"
       aria-label={t.theme}
       title={t.theme}
     >
-      <span aria-hidden="true">{theme === "light" ? "🌙" : "☀️"}</span>
+      <span aria-hidden="true">{theme === "light" ? <IconMoon className="h-5 w-5" /> : <IconSun className="h-5 w-5" />}</span>
     </button>
   );
   const localeButtons = (
@@ -124,9 +195,10 @@ export function Header({ user = null }: { user?: UserInfo }) {
   );
 
   return (
+    <>
     <header className="site-header sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--header)] backdrop-blur-xl">
       <div className="mx-auto flex h-[68px] max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-        <a href={`/${locale}`} className="flex shrink-0 items-center gap-2.5" aria-label="GETTIK.KG home">
+        <a href={`/${locale}`} className="flex shrink-0 items-center gap-2.5" aria-label={`${t.home} — GETTIK.KG`}>
           <Logo className="h-9 w-9" />
           <span className="text-lg font-bold tracking-tight text-[var(--foreground)]">
             GETTIK<span className="text-[#7C3AED]">.KG</span>
@@ -160,7 +232,7 @@ export function Header({ user = null }: { user?: UserInfo }) {
             <>
               {effectiveUser.role === "DRIVER" && (
                 <span className="rounded-xl bg-[#0D9488]/10 px-3 py-2 text-xs font-bold text-[#0D9488]">
-                  {effectiveUser.balance} сом
+                  {effectiveUser.balance} {dict.common.currency}
                 </span>
               )}
               <a href={`/${locale}/profile`} className="rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-semibold text-[var(--foreground)]">
@@ -171,7 +243,7 @@ export function Header({ user = null }: { user?: UserInfo }) {
               </button>
             </>
           ) : (
-            <a href={`/${locale}/auth`} className="rounded-xl bg-gradient-to-r from-[#5B21B6] to-[#7C3AED] px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-violet-500/20">
+            <a href={`/${locale}/auth?mode=login&open=1`} className="rounded-xl bg-gradient-to-r from-[#5B21B6] to-[#7C3AED] px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-violet-500/20">
               {t.signIn}
             </a>
           )}
@@ -189,7 +261,7 @@ export function Header({ user = null }: { user?: UserInfo }) {
       </div>
 
       {open && (
-        <nav className="absolute left-3 right-3 top-[62px] rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3 shadow-2xl lg:hidden" aria-label={t.menu}>
+        <nav className="mobile-nav-menu absolute left-3 right-3 top-[62px] rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3 shadow-2xl lg:hidden" aria-label={t.menu}>
           {links.map((item) => {
             const active = pathname === item.href || (item.href !== `/${locale}` && pathname.startsWith(`${item.href}/`));
             return (
@@ -214,7 +286,7 @@ export function Header({ user = null }: { user?: UserInfo }) {
                 {t.profile}
               </a>
             ) : (
-              <a href={`/${locale}/auth`} onClick={() => setOpen(false)} className="rounded-xl bg-gradient-to-r from-[#5B21B6] to-[#7C3AED] px-3 py-2 text-sm font-bold text-white">
+              <a href={`/${locale}/auth?mode=login&open=1`} onClick={() => setOpen(false)} className="rounded-xl bg-gradient-to-r from-[#5B21B6] to-[#7C3AED] px-3 py-2 text-sm font-bold text-white">
                 {t.signIn}
               </a>
             )}
@@ -222,5 +294,31 @@ export function Header({ user = null }: { user?: UserInfo }) {
         </nav>
       )}
     </header>
+    {showApprovalNotice && driverApproved && (
+      <aside
+        role="status"
+        aria-live="polite"
+        className="fixed right-4 top-[84px] z-[70] w-[calc(100vw-2rem)] max-w-md rounded-2xl border border-[#2563eb]/25 bg-[var(--card)] p-5 text-[var(--foreground)] shadow-2xl"
+      >
+        <button
+          type="button"
+          onClick={() => setShowApprovalNotice(false)}
+          className="absolute right-3 top-3 rounded-full px-2 py-1 text-[var(--muted)] hover:bg-[var(--soft)]"
+          aria-label="Закрыть уведомление"
+        >
+          ×
+        </button>
+        <h2 className="pr-8 text-base font-extrabold">Вас одобрили как водителя!</h2>
+        <p className="mt-1 text-sm text-[var(--muted)]">Вы можете зайти в свой профиль водителя и добавить поездку.</p>
+        <a
+          href={`/${locale}/create-trip`}
+          onClick={() => setShowApprovalNotice(false)}
+          className="mt-4 inline-flex rounded-xl bg-[#2563eb] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#1d4ed8]"
+        >
+          Перейти в кабинет водителя
+        </a>
+      </aside>
+    )}
+    </>
   );
 }

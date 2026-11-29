@@ -2,11 +2,12 @@
 
 import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
+import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { createSession, deleteSession } from "@/lib/session";
+import { createSession, deleteSession, getSession } from "@/lib/session";
 
 export type AuthState =
-  | { errors?: Record<string, string[]>; message?: string }
+  | { errors?: Record<string, string[]>; message?: string; localFallback?: boolean; registered?: boolean }
   | undefined;
 
 // ── Register ──────────────────────────────────────────────────────────────────
@@ -20,8 +21,22 @@ export async function register(
   const phone = (formData.get("phone") as string)?.trim();
   const password = formData.get("password") as string;
   const lang = (formData.get("lang") as string) || "ru";
-  const next = formData.get("next");
-  const initialBalance = Number(formData.get("initialBalance") || 1000);
+  const safeLang = ["ru", "kg", "en"].includes(lang) ? lang : "ru";
+  const currentSession = await getSession();
+  if (currentSession) redirect(`/${safeLang}`);
+  const balance = 1000;
+
+  async function continueWithLocalAccount(): Promise<AuthState> {
+    await createSession({
+      userId: `local-${randomUUID()}`,
+      role: role as "PASSENGER" | "DRIVER",
+      fullName,
+      phone,
+      balance,
+      verified: role !== "DRIVER",
+    });
+    return { localFallback: true };
+  }
 
   // Basic validation
   const errors: Record<string, string[]> = {};
@@ -37,12 +52,9 @@ export async function register(
   if (role === "DRIVER") {
     const carModel = (formData.get("carModel") as string)?.trim();
     const carNumber = (formData.get("carNumber") as string)?.trim();
-    const totalSeats = formData.get("totalSeats") as string;
     const paymentDetails = (formData.get("paymentDetails") as string)?.trim();
     if (!carModel) errors.carModel = ["Унаанын маркасын жазыңыз"];
     if (!carNumber) errors.carNumber = ["Мамлекеттик номерди жазыңыз"];
-    if (!totalSeats || isNaN(Number(totalSeats)) || Number(totalSeats) < 1)
-      errors.totalSeats = ["Орундардын санын жазыңыз"];
     if (!paymentDetails) errors.paymentDetails = ["Реквизитти жазыңыз"];
   }
 
@@ -53,7 +65,7 @@ export async function register(
   try {
     existing = await prisma.user.findUnique({ where: { phone } });
   } catch {
-    return { message: "Базага туташуу катасы. Браузер маалыматтарын текшерип кайра аракет кылыңыз." };
+    return await continueWithLocalAccount();
   }
   if (existing) return { errors: { phone: ["Бул номер катталган"] } };
 
@@ -62,11 +74,14 @@ export async function register(
   const driverFields =
     role === "DRIVER"
       ? {
+          licenseNumber: (formData.get("licenseNumber") as string)?.trim() || null,
           carModel: (formData.get("carModel") as string)?.trim(),
           carNumber: (formData.get("carNumber") as string)?.trim(),
-          totalSeats: Number(formData.get("totalSeats")),
           paymentDetails: (formData.get("paymentDetails") as string)?.trim(),
-          balance: Math.max(0, Number.isFinite(initialBalance) ? initialBalance : 1000),
+          about: (formData.get("about") as string)?.trim() || null,
+          balance: 1000,
+          verified: false,
+          driverStatus: "pending",
         }
       : {};
 
@@ -76,6 +91,8 @@ export async function register(
       data: { fullName, phone, password: passwordHash, role, ...driverFields },
     });
   } catch (error) {
+    const errorCode = typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
+    if (errorCode !== "P2002") return await continueWithLocalAccount();
     if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
       return { errors: { phone: ["Бул номер катталган"] } };
     }
@@ -86,14 +103,13 @@ export async function register(
     userId: user.id,
     role: user.role as "PASSENGER" | "DRIVER",
     fullName: user.fullName,
+    phone: user.phone,
     balance: user.balance,
+    verified: user.verified,
+    driverStatus: (user as { driverStatus?: string }).driverStatus ?? "none",
   });
 
-  redirect(
-    role === "DRIVER" && next === "driver-onboarding"
-      ? `/${lang}/create-trip?onboarding=1`
-      : `/${lang}`,
-  );
+  return { registered: true };
 }
 
 // ── Login ─────────────────────────────────────────────────────────────────────
@@ -105,6 +121,8 @@ export async function login(
   const phone = (formData.get("phone") as string)?.trim();
   const password = formData.get("password") as string;
   const lang = (formData.get("lang") as string) || "ru";
+  const next = (formData.get("next") as string) || "";
+  const safeLang = ["ru", "kg", "en"].includes(lang) ? lang : "kg";
 
   const errors: Record<string, string[]> = {};
   if (!phone) errors.phone = ["Телефон номерин жазыңыз"];
@@ -126,14 +144,28 @@ export async function login(
     return { message: "Телефон же сырсөз туура эмес" };
   }
 
+  const driverStatus = user.driverStatus ?? "none";
+
   await createSession({
     userId: user.id,
     role: user.role as "PASSENGER" | "DRIVER",
     fullName: user.fullName,
+    phone: user.phone,
     balance: user.balance,
+    verified: user.verified,
+    driverStatus,
   });
 
-  redirect(`/${lang}`);
+  // Gate pending / rejected drivers so they can't navigate to trip pages
+  if (user.role === "DRIVER" && (driverStatus === "pending" || driverStatus === "rejected")) {
+    redirect(`/${safeLang}/driver-pending`);
+  }
+
+  redirect(
+    next === `/${safeLang}` || next.startsWith(`/${safeLang}/`) || next.startsWith(`/${safeLang}?`)
+      ? next
+      : `/${safeLang}`,
+  );
 }
 
 // ── Logout ────────────────────────────────────────────────────────────────────
