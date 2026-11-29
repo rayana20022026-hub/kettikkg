@@ -72,18 +72,43 @@ model Trip {
 }
 
 model Booking {
-  id          String   @id @default(uuid())
-  tripId      String   @map("trip_id")
-  passengerId String   @map("passenger_id")
-  seatsCount  Int      @default(1) @map("seats_count")
-  totalPrice  Int      @map("total_price")
-  ticketCode  String   @unique @map("ticket_code")
-  status      String   @default("PENDING_PAYMENT") // "PENDING_PAYMENT" | "WAITING_CONFIRMATION" | "CONFIRMED" | "REJECTED"
+  id          String    @id @default(uuid())
+  tripId      String    @map("trip_id")
+  passengerId String    @map("passenger_id")
+  seatsCount  Int       @default(1) @map("seats_count")
+  totalPrice  Int       @map("total_price")
+  ticketCode  String    @unique @map("ticket_code")
+  // Status flow:
+  // PENDING_DRIVER          — passenger requested, waiting driver approval
+  // APPROVED_FOR_PAYMENT    — driver approved, passenger can pay
+  // PAID                    — Finik payment confirmed
+  // REJECTED                — driver declined
+  // --- legacy statuses kept for backward compat ---
+  // PENDING_PAYMENT | WAITING_CONFIRMATION | CONFIRMED
+  status      String    @default("PENDING_DRIVER") @map("status")
   seatNumbers String    @default("[]") @map("seat_numbers")
-  createdAt   DateTime @default(now()) @map("created_at")
+  // Finik payment reference (set when APPROVED_FOR_PAYMENT → PAID)
+  finikPaymentId   String?  @map("finik_payment_id")
+  finikTxId        String?  @map("finik_tx_id")
+  createdAt   DateTime  @default(now()) @map("created_at")
 
-  trip      Trip @relation(fields: [tripId], references: [id])
-  passenger User @relation("PassengerBookings", fields: [passengerId], references: [id])
+  trip      Trip      @relation(fields: [tripId], references: [id])
+  passenger User      @relation("PassengerBookings", fields: [passengerId], references: [id])
+  payment   Payment?
 
   @@map("bookings")
+}
+
+model Payment {
+  id              String   @id @default(uuid())
+  bookingId       String   @unique @map("booking_id")
+  totalAmount     Int      @map("total_amount")
+  platformShare   Int      @map("platform_share")   // 10%
+  driverShare     Int      @map("driver_share")      // 90%
+  finikTxId       String?  @map("finik_tx_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  booking Booking @relation(fields: [bookingId], references: [id])
+
+  @@map("payments")
 }
