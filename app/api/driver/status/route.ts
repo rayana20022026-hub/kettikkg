@@ -1,4 +1,4 @@
-import { getSession } from "@/lib/session";
+import { createSession, getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 
 export async function GET() {
@@ -21,9 +21,26 @@ export async function GET() {
   });
   if (!driver) return Response.json({ status: "none" }, { status: 404 });
 
+  const approved = driver.verified || driver.driverStatus === "approved";
+
+  // The session JWT is signed at login; refresh it when the admin changed the
+  // driver's status so the proxy and pages see the current state.
+  if (
+    session.verified !== driver.verified ||
+    session.driverStatus !== driver.driverStatus ||
+    (session.isBlocked === true) !== driver.isBlocked
+  ) {
+    await createSession({
+      ...session,
+      verified: driver.verified,
+      driverStatus: driver.driverStatus,
+      isBlocked: driver.isBlocked,
+    });
+  }
+
   return Response.json({
     status: driver.driverStatus,     // "none" | "pending" | "approved" | "rejected"
-    approved: driver.verified,
+    approved,
     rejectionReason: driver.rejectionReason ?? null,
     isBlocked: driver.isBlocked,
   });

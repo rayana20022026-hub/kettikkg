@@ -12,6 +12,7 @@ export type SessionPayload = {
   role: "PASSENGER" | "DRIVER";
   fullName: string;
   phone?: string;
+  email?: string;
   balance: number;
   verified?: boolean;
   driverStatus?: string; // "none" | "pending" | "approved" | "rejected"
@@ -19,7 +20,10 @@ export type SessionPayload = {
 };
 
 export async function createSession(payload: SessionPayload) {
-  const token = jwt.sign(payload, SECRET, { expiresIn: "7d" });
+  // Drop JWT claims left over from a decoded token (re-signing a session).
+  const { iat: _iat, exp: _exp, ...claims } = payload as SessionPayload & { iat?: number; exp?: number };
+  void _iat; void _exp;
+  const token = jwt.sign(claims, SECRET, { expiresIn: "7d" });
   const cookieStore = await cookies();
   cookieStore.set(COOKIE_NAME, token, {
     httpOnly: true,

@@ -21,12 +21,13 @@ type NavItem = {
 };
 
 const navItems: NavItem[] = [
-  { href: "/admin/dashboard", Icon: IconDashboard, label: { ru: "Дашборд",    kg: "Башкы бет",       en: "Dashboard"  } },
-  { href: "/admin/drivers",   Icon: IconDrivers,   label: { ru: "Водители",   kg: "Айдоочулар",      en: "Drivers"    } },
-  { href: "/admin/users",     Icon: IconUsers,     label: { ru: "Пассажиры",  kg: "Жүргүнчүлөр",    en: "Passengers" } },
-  { href: "/admin/rides",     Icon: IconRides,     label: { ru: "Поездки",    kg: "Сапарлар",        en: "Rides"      } },
-  { href: "/admin/finance",   Icon: IconFinance,   label: { ru: "Финансы",    kg: "Финансы",         en: "Finance"    } },
-  { href: "/admin/settings",  Icon: IconSettings,  label: { ru: "Настройки",  kg: "Жөндөөлөр",      en: "Settings"   } },
+  { href: "/admin/dashboard",           Icon: IconDashboard, label: { ru: "Дашборд",             kg: "Башкы бет",          en: "Dashboard"       } },
+  { href: "/admin/driver-applications", Icon: IconDrivers,   label: { ru: "Заявки водителей",   kg: "Айдоочулардын арыздары", en: "Driver Applications" } },
+  { href: "/admin/drivers",             Icon: IconDrivers,   label: { ru: "Водители",            kg: "Айдоочулар",         en: "Drivers"         } },
+  { href: "/admin/users",               Icon: IconUsers,     label: { ru: "Пассажиры",           kg: "Жүргүнчүлөр",       en: "Passengers"      } },
+  { href: "/admin/rides",               Icon: IconRides,     label: { ru: "Поездки",             kg: "Сапарлар",           en: "Rides"           } },
+  { href: "/admin/finance",             Icon: IconFinance,   label: { ru: "Финансы",             kg: "Финансы",            en: "Finance"         } },
+  { href: "/admin/settings",            Icon: IconSettings,  label: { ru: "Настройки",           kg: "Жөндөөлөр",         en: "Settings"        } },
 ];
 
 const subtitleByLocale: Record<AdminLocale, string> = {

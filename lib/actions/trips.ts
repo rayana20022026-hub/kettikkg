@@ -131,6 +131,7 @@ export async function payForTrip(formData: FormData) {
       ticketCode:  `GTK-${randomUUID().slice(0, 8).toUpperCase()}`,
       status:      "PENDING_DRIVER",
       seatNumbers: JSON.stringify(seats),
+      bookingType: type === "PARCEL" ? "PARCEL" : "PASSENGER",
     },
   });
 

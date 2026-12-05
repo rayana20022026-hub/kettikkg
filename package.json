@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@mancho.devs/authorizer": "^2.12.8",
+    "@types/nodemailer": "^8.0.2",
     "@types/qrcode": "^1.5.6",
     "bcryptjs": "^3.0.3",
     "framer-motion": "^14.14.0",
@@ -17,6 +18,7 @@
     "leaflet": "^1.9.4",
     "next": "16.4.6",
     "node-telegram-bot-api": "^2.4.1",
+    "nodemailer": "^10.6.3",
     "qrcode": "^1.5.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",

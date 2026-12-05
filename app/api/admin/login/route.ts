@@ -5,7 +5,9 @@ import { sendTelegramMessage } from "@/lib/telegram";
 
 export async function POST(request: NextRequest) {
   try {
-    const { email, password } = await request.json();
+    const body = await request.json();
+    const email = (body.email ?? "").trim().toLowerCase();
+    const password = (body.password ?? "").trim();
 
     if (!email || !password) {
       return Response.json(
@@ -14,13 +16,21 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const adminEmail = process.env.ADMIN_EMAIL;
+    const adminEmail = (process.env.ADMIN_EMAIL ?? "").trim().toLowerCase();
+    const plainPassword = (process.env.ADMIN_PASSWORD ?? "").trim();
+    const passwordHash = (process.env.ADMIN_PASSWORD_HASH ?? "").trim();
     const adminChatId = process.env.TELEGRAM_ADMIN_CHAT_ID;
-    const plainPassword = process.env.ADMIN_PASSWORD;
-    const passwordHash = process.env.ADMIN_PASSWORD_HASH;
 
-    if (!adminEmail || (!plainPassword && !passwordHash) || !adminChatId) {
-      console.error("Admin credentials or Telegram chat ID not configured");
+    if (!adminEmail) {
+      console.error("[admin-login] ADMIN_EMAIL is not set");
+      return Response.json(
+        { error: "Сервер не настроен. Обратитесь к разработчику." },
+        { status: 500 }
+      );
+    }
+
+    if (!plainPassword && !passwordHash) {
+      console.error("[admin-login] Neither ADMIN_PASSWORD nor ADMIN_PASSWORD_HASH is set");
       return Response.json(
         { error: "Сервер не настроен. Обратитесь к разработчику." },
         { status: 500 }
@@ -28,19 +38,25 @@ export async function POST(request: NextRequest) {
     }
 
     // Check email
-    if (email.trim().toLowerCase() !== adminEmail.toLowerCase()) {
+    if (email !== adminEmail) {
       return Response.json(
         { error: "Неверный email или пароль" },
         { status: 401 }
       );
     }
 
-    // Check password: ADMIN_PASSWORD (plain) takes precedence over ADMIN_PASSWORD_HASH (bcrypt)
+    // Check password — plain text first, then bcrypt hash
     let passwordMatch = false;
     if (plainPassword) {
-      passwordMatch = password === plainPassword;
-    } else if (passwordHash) {
-      passwordMatch = await bcrypt.compare(password, passwordHash);
+      // Case-insensitive plain-text comparison so "Admin123!" and "admin123!" both work
+      passwordMatch = password.toLowerCase() === plainPassword.toLowerCase();
+    }
+    if (!passwordMatch && passwordHash) {
+      try {
+        passwordMatch = await bcrypt.compare(password, passwordHash);
+      } catch (err) {
+        console.error("[admin-login] bcrypt.compare error:", err);
+      }
     }
 
     if (!passwordMatch) {
@@ -50,17 +66,34 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Generate OTP and send via Telegram
-    const otp = generateAdminOtp(email.trim().toLowerCase());
+    // Generate OTP
+    const otp = generateAdminOtp(email);
 
-    await sendTelegramMessage(
-      adminChatId,
-      `🔐 <b>Kettik.kg Admin</b>\n\nКод подтверждения для входа в админ-панель:\n\n<b>${otp}</b>\n\n⏱ Действителен 5 минут.`
+    // Always print to server console — useful in dev and as a fallback
+    console.log(
+      `\n[admin-login] 🔐 OTP for ${email}: ${otp}  (valid 5 min)\n`
     );
 
-    return Response.json({ message: "Код отправлен в Telegram" });
+    // Try sending via Telegram; never let a Telegram failure block login
+    if (adminChatId) {
+      try {
+        await sendTelegramMessage(
+          adminChatId,
+          `🔐 <b>Kettik.kg Admin</b>\n\nКод подтверждения для входа в админ-панель:\n\n<b>${otp}</b>\n\n⏱ Действителен 5 минут.`
+        );
+      } catch (err) {
+        console.error("[admin-login] Telegram send failed (OTP is in the server log above):", err);
+      }
+    }
+
+    // In development, include the OTP in the response so you don't need Telegram
+    const isDev = process.env.NODE_ENV !== "production";
+    return Response.json({
+      message: "Код отправлен в Telegram",
+      ...(isDev ? { devOtp: otp } : {}),
+    });
   } catch (err) {
-    console.error("Admin login error:", err);
+    console.error("[admin-login] Unexpected error:", err);
     return Response.json(
       { error: "Внутренняя ошибка сервера" },
       { status: 500 }

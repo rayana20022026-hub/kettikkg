@@ -9,7 +9,7 @@ type Status = "pending" | "approved" | "rejected" | "none";
 const copy = {
   ru: {
     brand: "GETTIK.KG",
-    pendingTitle: "Заявка отправлена!",
+    pendingTitle: "Ваша заявка на проверке у администратора",
     pendingDesc: "Ваши данные переданы администратору. Обычно проверка занимает несколько часов. Эта страница обновляется автоматически — просто оставьте её открытой.",
     pendingNote: "Мы проверяем вашу заявку…",
     approvedTitle: "Вас одобрили! 🎉",
@@ -24,7 +24,7 @@ const copy = {
   },
   kg: {
     brand: "GETTIK.KG",
-    pendingTitle: "Арыз жиберилди!",
+    pendingTitle: "Арызыңыз администратордун текшерүүсүндө",
     pendingDesc: "Маалыматыңыз администраторго берилди. Текшерүү бир нече саатты алат. Бул барак автоматтык түрдө жаңыланат — ачык калтырыңыз.",
     pendingNote: "Арызыңызды текшерүүдөбүз…",
     approvedTitle: "Сиз бекитилдиңиз! 🎉",
@@ -39,7 +39,7 @@ const copy = {
   },
   en: {
     brand: "GETTIK.KG",
-    pendingTitle: "Application submitted!",
+    pendingTitle: "Your application is being reviewed by the administrator",
     pendingDesc: "Your details have been sent to the administrator. Review usually takes a few hours. This page updates automatically — just keep it open.",
     pendingNote: "Reviewing your application…",
     approvedTitle: "You have been approved! 🎉",
@@ -126,7 +126,7 @@ export function DriverPendingClient({
   useEffect(() => {
     if (status !== "approved") return;
     const timer = setTimeout(() => {
-      router.push(`/${locale}/create-trip`);
+      router.push(`/${locale}/driver`);
     }, 3000);
     return () => clearTimeout(timer);
   }, [status, locale, router]);
@@ -227,7 +227,7 @@ export function DriverPendingClient({
             </p>
             <button
               type="button"
-              onClick={() => router.push(`/${locale}/create-trip`)}
+              onClick={() => router.push(`/${locale}/driver`)}
               style={{
                 width: "100%",
                 padding: "0.875rem",

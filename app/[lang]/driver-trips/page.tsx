@@ -58,7 +58,9 @@ export default async function DriverTripsPage({
   };
 
   const session = await getSession();
-  if (session && session.role !== "DRIVER") redirect(`/${lang}`);
+  // Unauthenticated → login
+  if (!session) redirect(`/${lang}/auth?mode=login&open=1&next=${encodeURIComponent(`/${lang}/driver-trips`)}`);
+  if (session.role !== "DRIVER") redirect(`/${lang}`);
 
   if (session && !session.userId.startsWith("local-")) {
     const driver = await prisma.user

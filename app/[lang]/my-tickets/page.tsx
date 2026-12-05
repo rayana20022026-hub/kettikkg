@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import QRCode from "qrcode";
 import { hasLocale, type Locale } from "@/app/[lang]/dictionaries-shared";
 import { getSession } from "@/lib/session";
@@ -59,9 +59,16 @@ export default async function MyTicketsPage({
   const sc = statusCopy[lang] ?? statusCopy.ru;
 
   const session = await getSession();
+  // Unauthenticated users → send to login with return URL
+  if (!session) redirect(`/${lang}/auth?mode=login&open=1&next=${encodeURIComponent(`/${lang}/my-tickets`)}`);
+  // Drivers have no tickets
+  if (session.role !== "PASSENGER") redirect(`/${lang}/driver-trips`);
+
+  // isRealSession = server-side JWT session (not a local- fallback)
+  const isRealSession = !session.userId.startsWith("local-");
 
   let bookings: BookingRow[] = [];
-  if (session && session.role === "PASSENGER") {
+  if (isRealSession) {
     try {
       bookings = await prisma.booking.findMany({
         where:   { passengerId: session.userId },
@@ -77,8 +84,15 @@ export default async function MyTicketsPage({
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#7C3AED]">{copy.eyebrow}</p>
         <h1 className="mt-1 text-3xl font-bold">{copy.title}</h1>
 
-        {/* localStorage / demo tickets */}
-        <LocalTickets locale={locale} showEmptyState={bookings.length === 0} emptyMessage={copy.empty} />
+        {/* localStorage / demo tickets — only shown for local/guest sessions */}
+        {!isRealSession && (
+          <LocalTickets locale={locale} showEmptyState={bookings.length === 0} emptyMessage={copy.empty} />
+        )}
+        {isRealSession && bookings.length === 0 && (
+          <div className="mt-6 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-10 text-center text-[var(--muted)] shadow-lg">
+            {copy.empty}
+          </div>
+        )}
 
         {bookings.length > 0 && (
           <div className="mt-6 grid gap-5">
@@ -99,6 +113,13 @@ export default async function MyTicketsPage({
                       <span className="mt-4 inline-block rounded-full bg-[#FEF3C7] px-3 py-1.5 text-sm font-bold text-[#92400E]">
                         {sc["PENDING_DRIVER"]}
                       </span>
+                      <p className="mt-3 text-sm text-[var(--muted)]">
+                        {lang === "ru"
+                          ? "Ожидайте, пока водитель одобрит вашу заявку."
+                          : lang === "kg"
+                            ? "Айдоочу арызыңызды жактыруусун күтүңүз."
+                            : "Wait for the driver to approve your request."}
+                      </p>
                     </article>
                   );
                 }
@@ -108,7 +129,12 @@ export default async function MyTicketsPage({
                   return (
                     <article key={booking.id} className="overflow-hidden rounded-2xl border border-[#7C3AED] bg-[var(--card)] shadow-lg">
                       <div className="bg-gradient-to-r from-[#6D28D9] to-[#8B5CF6] px-5 py-3 text-sm font-bold text-white">
-                        ✓ {sc["APPROVED_FOR_PAYMENT"]}
+                        ✓{" "}
+                        {lang === "ru"
+                          ? "Вас одобрили! Оплатите поездку"
+                          : lang === "kg"
+                            ? "Сиз жакталдыңыз! Сапарды төлөңүз"
+                            : "Approved! Pay for your trip"}
                       </div>
                       <div className="p-5">
                         <p className="text-xl font-bold">{booking.trip.fromCity} → {booking.trip.toCity}</p>

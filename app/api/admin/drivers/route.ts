@@ -30,15 +30,27 @@ export async function PATCH(request: NextRequest) {
   }
 
   if (action === "approve") {
-    await prisma.user.update({
-      where: { id: driverId },
-      data: { verified: true, driverStatus: "approved", rejectionReason: null },
-    });
+    try {
+      await prisma.user.update({
+        where: { id: driverId },
+        data: { verified: true, driverStatus: "approved", rejectionReason: null },
+      });
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "unknown";
+      console.error("[api/admin/drivers] approve failed:", message);
+      return Response.json({ error: `Ошибка базы данных: ${message}` }, { status: 500 });
+    }
   } else {
-    await prisma.user.update({
-      where: { id: driverId },
-      data: { verified: false, driverStatus: "rejected", rejectionReason: reason ?? null },
-    });
+    try {
+      await prisma.user.update({
+        where: { id: driverId },
+        data: { verified: false, driverStatus: "rejected", rejectionReason: reason ?? null },
+      });
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "unknown";
+      console.error("[api/admin/drivers] reject failed:", message);
+      return Response.json({ error: `Ошибка базы данных: ${message}` }, { status: 500 });
+    }
   }
 
   return Response.json({ ok: true });

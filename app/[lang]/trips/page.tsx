@@ -4,6 +4,7 @@ import { hasLocale, type Locale } from "@/app/[lang]/dictionaries-shared";
 import { TripSearchClient } from "@/components/TripSearchClient";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { TRIPS_WINDOW_DAYS, addDaysIso, bishkekNow, isUpcoming } from "@/lib/trip-time";
 import type { Metadata } from "next";
 import type { Prisma } from "@prisma/client";
 
@@ -59,11 +60,9 @@ export default async function TripsPage({
     ? Math.max(1, Math.min(35, Number(sp.seats)))
     : 1;
   await connection();
-  const today = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Bishkek" }));
-  const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-  const dayAfterTomorrow = new Date(today);
-  dayAfterTomorrow.setDate(dayAfterTomorrow.getDate() + 2);
-  const lastDateIso = `${dayAfterTomorrow.getFullYear()}-${String(dayAfterTomorrow.getMonth() + 1).padStart(2, "0")}-${String(dayAfterTomorrow.getDate()).padStart(2, "0")}`;
+  const now = bishkekNow();
+  const todayIso = now.todayIso;
+  const lastDateIso = addDaysIso(todayIso, TRIPS_WINDOW_DAYS);
   const session = await getSession();
   let trips: TripRow[] = [];
   try {
@@ -72,13 +71,17 @@ export default async function TripsPage({
         status: "ACTIVE",
         availableSeats: { gt: 0 },
         date: { gte: todayIso, lte: lastDateIso },
+        driver: { isBlocked: false },
         ...(fromQ ? { fromCity: { equals: fromQ, mode: "insensitive" } } : {}),
         ...(toQ ? { toCity: { equals: toQ, mode: "insensitive" } } : {}),
       },
       include: { driver: true, bookings: { where: { status: { in: ["WAITING_CONFIRMATION", "CONFIRMED"] } }, select: { seatNumbers: true, status: true } } },
       orderBy: [{ date: "asc" }, { departureTime: "asc" }],
-      take: 100,
+      take: 200,
     });
+    // Auto-expiry: hide trips whose departure time has already passed
+    // (they stay in the driver's archive in the "Me" tab).
+    trips = trips.filter((t) => isUpcoming(t, now));
   } catch {
     trips = [];
   }

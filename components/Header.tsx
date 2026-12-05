@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { IconClose, IconMenu, IconMoon, IconSun } from "./icons";
 import { Logo } from "./Logo";
@@ -142,11 +143,10 @@ export function Header({ user = null }: { user?: UserInfo }) {
       { href: `/${locale}/my-tickets`, label: locale === "kg" ? "Менин билеттерим" : locale === "ru" ? "Мои билеты" : "My tickets" },
     );
   }
-  if (effectiveUser?.role === "DRIVER" && driverApproved) {
+  // Unapproved drivers are sent to the "application under review" screen by /[lang]/driver.
+  if (effectiveUser?.role === "DRIVER") {
     links.push(
-      { href: `/${locale}/create-trip`, label: "Добавить поездку" },
-      { href: `/${locale}/driver-trips`, label: "Заявки клиентов" },
-      { href: `/${locale}/driver-profile`, label: "Профиль водителя" },
+      { href: `/${locale}/driver`, label: locale === "kg" ? "Айдоочу кабинети" : locale === "en" ? "Driver Dashboard" : "Кабинет водителя" },
     );
   }
 
@@ -310,13 +310,13 @@ export function Header({ user = null }: { user?: UserInfo }) {
         </button>
         <h2 className="pr-8 text-base font-extrabold">Вас одобрили как водителя!</h2>
         <p className="mt-1 text-sm text-[var(--muted)]">Вы можете зайти в свой профиль водителя и добавить поездку.</p>
-        <a
-          href={`/${locale}/create-trip`}
+        <Link
+          href={`/${locale}/driver`}
           onClick={() => setShowApprovalNotice(false)}
           className="mt-4 inline-flex rounded-xl bg-[#2563eb] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#1d4ed8]"
         >
           Перейти в кабинет водителя
-        </a>
+        </Link>
       </aside>
     )}
     </>

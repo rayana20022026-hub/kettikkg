@@ -15,6 +15,7 @@ model User {
   id              String    @id @default(uuid())
   fullName        String    @map("full_name")
   phone           String    @unique
+  email           String?   @unique
   password        String
   role            String    @default("PASSENGER") // "PASSENGER" | "DRIVER"
   balance         Int       @default(1000)
@@ -30,6 +31,9 @@ model User {
   vehicleRegUrl   String?   @map("vehicle_reg_url")
   emergencyName   String?   @map("emergency_name")
   emergencyPhone  String?   @map("emergency_phone")
+  // Password reset
+  resetToken      String?   @map("reset_token")
+  resetTokenExp   DateTime? @map("reset_token_exp")
   // Moderation
   verified        Boolean   @default(false)
   driverStatus    String    @default("none") @map("driver_status") // "none" | "pending" | "approved" | "rejected"
@@ -40,6 +44,7 @@ model User {
 
   tripsAsDriver Trip[]    @relation("DriverTrips")
   bookings      Booking[] @relation("PassengerBookings")
+  reviewsReceived Review[] @relation("DriverReviews")
 
   @@map("users")
 }
@@ -87,6 +92,7 @@ model Booking {
   // PENDING_PAYMENT | WAITING_CONFIRMATION | CONFIRMED
   status      String    @default("PENDING_DRIVER") @map("status")
   seatNumbers String    @default("[]") @map("seat_numbers")
+  bookingType String    @default("PASSENGER") @map("booking_type") // "PASSENGER" | "PARCEL"
   // Finik payment reference (set when APPROVED_FOR_PAYMENT → PAID)
   finikPaymentId   String?  @map("finik_payment_id")
   finikTxId        String?  @map("finik_tx_id")
@@ -111,4 +117,19 @@ model Payment {
   booking Booking @relation(fields: [bookingId], references: [id])
 
   @@map("payments")
+}
+
+// Client reviews of a driver (shown in the driver profile)
+model Review {
+  id          String   @id @default(uuid())
+  driverId    String   @map("driver_id")
+  authorName  String   @map("author_name")
+  rating      Int      // 1..5
+  comment     String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  driver User @relation("DriverReviews", fields: [driverId], references: [id])
+
+  @@index([driverId])
+  @@map("reviews")
 }

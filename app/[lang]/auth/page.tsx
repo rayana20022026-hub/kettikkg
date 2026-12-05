@@ -30,6 +30,10 @@ export default async function AuthPage({
     if (session.role === "DRIVER" && !session.verified && session.driverStatus === "pending") {
       redirect(`/${lang}/driver-pending`);
     }
+    // Approved drivers go to driver dashboard
+    if (session.role === "DRIVER" && (session.verified || session.driverStatus === "approved")) {
+      redirect(`/${lang}/driver`);
+    }
     redirect(session.role === "DRIVER" ? `/${lang}/create-trip` : `/${lang}`);
   }
 

@@ -10,13 +10,13 @@ const legacyRedirects: Record<string, string> = {
   ky: "kg",
 };
 
-// Driver routes that require an approved gettik_session
-const DRIVER_ONLY_PATHS = [
-  "/driver-dashboard",
-  "/create-trip",
-  "/driver-trips",
-  "/driver-profile",
-];
+// Old driver pages → tab of the new driver dashboard (/[lang]/driver/...)
+const LEGACY_DRIVER_PATHS: Record<string, string> = {
+  "/driver-dashboard": "/driver",
+  "/create-trip": "/driver/add-trip",
+  "/driver-trips": "/driver/profile",
+  "/driver-profile": "/driver/profile",
+};
 
 // ── JWT decode (Web Crypto, Edge-safe) ───────────────────────────────────────
 
@@ -133,43 +133,36 @@ export async function proxy(request: NextRequest) {
 
   // 4. Driver-only page RBAC (only for localised paths)
   if (hasLocale) {
-    const segments = pathname.split("/"); // ["", "ru", "create-trip", ...]
-    const pathWithoutLang = "/" + segments.slice(2).join("/"); // "/create-trip"
+    const segments = pathname.split("/"); // ["", "ru", "driver", ...]
+    const pathWithoutLang = "/" + segments.slice(2).join("/"); // "/driver/..."
 
-    const isDriverRoute = DRIVER_ONLY_PATHS.some(
-      (p) => pathWithoutLang === p || pathWithoutLang.startsWith(p + "/"),
-    );
+    const lang = segments[1] ?? "ru";
 
-    if (isDriverRoute) {
+    // Old driver pages were merged into the dashboard at /[lang]/driver.
+    const legacyTarget = LEGACY_DRIVER_PATHS[pathWithoutLang];
+    if (legacyTarget) {
+      const url = request.nextUrl.clone();
+      url.pathname = `/${lang}${legacyTarget}`;
+      return NextResponse.redirect(url);
+    }
+
+    // Guard /[lang]/driver and /[lang]/driver/* — must be a logged-in driver.
+    // Admin approval is checked against the database in the dashboard layout,
+    // because the session cookie can be older than the admin's decision.
+    if (pathWithoutLang === "/driver" || pathWithoutLang.startsWith("/driver/")) {
       const sessionSecret =
         process.env.SESSION_SECRET ??
         process.env.ADMIN_JWT_SECRET ??
         "kettik_session_secret_change_me";
       const sessionToken = request.cookies.get("gettik_session")?.value;
-      const lang = segments[1] ?? "ru";
+      const authUrl = new URL(`/${lang}/auth?next=%2F${lang}%2Fdriver`, request.url);
 
-      if (!sessionToken) {
-        return NextResponse.redirect(new URL(`/${lang}/auth`, request.url));
-      }
+      if (!sessionToken) return NextResponse.redirect(authUrl);
 
       const payload = await decodeJwt(sessionToken, sessionSecret);
-
-      if (!payload) {
-        return NextResponse.redirect(new URL(`/${lang}/auth`, request.url));
-      }
-
+      if (!payload) return NextResponse.redirect(authUrl);
       if (payload.role !== "DRIVER") {
         return NextResponse.redirect(new URL(`/${lang}`, request.url));
-      }
-
-      const driverStatus = (payload.driverStatus as string | undefined) ?? "none";
-
-      if (driverStatus === "pending" || driverStatus === "none" || driverStatus === "rejected") {
-        return NextResponse.redirect(new URL(`/${lang}/driver-pending`, request.url));
-      }
-
-      if (payload.isBlocked === true) {
-        return NextResponse.redirect(new URL(`/${lang}?blocked=1`, request.url));
       }
     }
 

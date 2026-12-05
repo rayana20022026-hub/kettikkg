@@ -238,6 +238,16 @@ export function TripSearchClient({
       trips: [...dayTrips, ...createFallbackTrips(fallbackFrom, fallbackTo, date, missingCount, t.pickupPoints.busStation)],
     };
   });
+  // Drivers can publish further ahead: list those trips in one block per date.
+  const lastNamedDay = dateOffset(2);
+  const laterDates = [...new Set(routeTrips.map((trip) => trip.date).filter((d) => d > lastNamedDay))].sort();
+  for (const laterDate of laterDates) {
+    dayGroups.push({
+      date: laterDate,
+      label: formatDate(laterDate),
+      trips: routeTrips.filter((trip) => trip.date === laterDate),
+    });
+  }
   const displayedCount = dayGroups.reduce((count, group) => count + group.trips.length, 0);
   const [date, setDate] = useState("");
   const displayed = routeTrips.filter((trip) => !date || trip.date === date);
@@ -530,7 +540,21 @@ export function TripSearchClient({
                 </button>
               </form>
             ) : (
-              <a href={`/${locale}/auth`} className="mt-4 block w-full rounded-xl bg-gradient-to-r from-[#6D28D9] to-[#8B5CF6] py-3 text-center font-bold text-white">{t.login}</a>
+              <div className="mt-4 space-y-3">
+                <div className="rounded-xl border border-[#F59E0B]/40 bg-[#FEF3C7] px-4 py-3 text-sm font-semibold text-[#92400E]">
+                  {locale === "kg"
+                    ? "Поездканы брондоо үчүн кириңиз же катталыңыз"
+                    : locale === "ru"
+                      ? "Войдите или зарегистрируйтесь, чтобы забронировать поездку"
+                      : "Sign in or register to book a trip"}
+                </div>
+                <a
+                  href={`/${locale}/auth?mode=login&open=1&next=${encodeURIComponent(`/${locale}/trips`)}`}
+                  className="block w-full rounded-xl bg-gradient-to-r from-[#6D28D9] to-[#8B5CF6] py-3 text-center font-bold text-white"
+                >
+                  {t.login}
+                </a>
+              </div>
             )}
           </div>
         </div>
