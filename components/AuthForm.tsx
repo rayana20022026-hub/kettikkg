@@ -383,16 +383,16 @@ export function AuthForm({
             </button>
 
             <div className="relative flex items-center my-1">
-              <div className="flex-grow border-t border-slate-200" />
-              <span className="mx-3 text-xs text-[#0F2922]/40 font-medium">
+              <div className="flex-grow border-t border-slate-200 dark:border-white/10" />
+              <span className="mx-3 text-xs text-[#0F2922]/40 dark:text-white/40 font-medium">
                 {locale === "en" ? "or" : "или"}
               </span>
-              <div className="flex-grow border-t border-slate-200" />
+              <div className="flex-grow border-t border-slate-200 dark:border-white/10" />
             </div>
 
             <GoogleButton locale={locale} role="PASSENGER" next={next} />
 
-            <p className="text-center text-sm text-[#0F2922]/50">
+            <p className="text-center text-sm text-[#0F2922]/50 dark:text-white/50">
               {t.noAccount}{" "}
               <button
                 type="button"
@@ -596,16 +596,16 @@ export function AuthForm({
             </button>
 
             <div className="relative flex items-center my-1">
-              <div className="flex-grow border-t border-slate-200" />
-              <span className="mx-3 text-xs text-[#0F2922]/40 font-medium">
+              <div className="flex-grow border-t border-slate-200 dark:border-white/10" />
+              <span className="mx-3 text-xs text-[#0F2922]/40 dark:text-white/40 font-medium">
                 {locale === "en" ? "or" : "или"}
               </span>
-              <div className="flex-grow border-t border-slate-200" />
+              <div className="flex-grow border-t border-slate-200 dark:border-white/10" />
             </div>
 
             <GoogleButton locale={locale} role={role} next={next} />
 
-            <p className="text-center text-sm text-[#0F2922]/50">
+            <p className="text-center text-sm text-[#0F2922]/50 dark:text-white/50">
               {t.hasAccount}{" "}
               <button
                 type="button"
@@ -760,7 +760,7 @@ function GoogleButton({
   return (
     <a
       href={`/api/auth/google?${params.toString()}`}
-      className="flex w-full items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-semibold text-[#0F2922] shadow-sm transition-colors hover:bg-slate-50 hover:border-slate-300"
+      className="flex w-full items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-semibold text-[#0F2922] shadow-sm transition-colors hover:bg-slate-50 hover:border-slate-300 dark:border-white/10 dark:bg-white/10 dark:text-white dark:hover:bg-white/15 dark:hover:border-white/20"
     >
       {/* Google G logo */}
       <svg width="18" height="18" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">

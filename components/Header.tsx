@@ -196,7 +196,7 @@ export function Header({ user = null }: { user?: UserInfo }) {
 
   return (
     <>
-    <header className="site-header sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--header)] backdrop-blur-xl">
+    <header className="site-header sticky top-0 z-50 border-b border-[var(--border)] bg-[var(--header)] backdrop-blur-xl" style={{ paddingTop: "env(safe-area-inset-top)" }}>
       <div className="mx-auto flex h-[68px] max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         <a href={`/${locale}`} className="flex shrink-0 items-center gap-2.5" aria-label={`${t.home} — GETTIK.KG`}>
           <Logo className="h-9 w-9" />
@@ -261,7 +261,7 @@ export function Header({ user = null }: { user?: UserInfo }) {
       </div>
 
       {open && (
-        <nav className="mobile-nav-menu absolute left-3 right-3 top-[62px] rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3 shadow-2xl lg:hidden" aria-label={t.menu}>
+        <nav className="mobile-nav-menu absolute left-3 right-3 top-[calc(62px+env(safe-area-inset-top))] rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3 shadow-2xl lg:hidden" aria-label={t.menu}>
           {links.map((item) => {
             const active = pathname === item.href || (item.href !== `/${locale}` && pathname.startsWith(`${item.href}/`));
             return (

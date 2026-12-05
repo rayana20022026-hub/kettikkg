@@ -573,11 +573,11 @@ export function HomeLanding({
   return (
     <main className="bg-[var(--background)]">
       <section
-        className="home-hero relative isolate flex min-h-[calc(100svh-68px)] items-center overflow-hidden bg-[#140b2e] text-white"
+        className="home-hero relative isolate flex min-h-[calc(100svh-68px)] flex-col items-stretch overflow-hidden bg-[#140b2e] text-white lg:flex-row lg:items-center"
       >
         <div className="hero-aurora absolute inset-0" aria-hidden="true" />
         <div className="hero-stars absolute inset-0" aria-hidden="true" />
-        <div className="hero-copy relative z-10 mx-auto grid w-full max-w-7xl items-center gap-8 px-5 py-16 sm:px-8 lg:grid-cols-[.95fr_1.05fr] lg:px-10">
+        <div className="hero-copy relative z-10 mx-auto flex w-full max-w-7xl flex-col gap-6 px-5 py-10 sm:px-8 sm:py-14 lg:grid lg:grid-cols-[.95fr_1.05fr] lg:items-center lg:gap-8 lg:px-10 lg:py-16">
           <div className="relative z-10 max-w-2xl">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.08] px-4 py-2 text-xs font-bold tracking-wide text-violet-100 shadow-lg shadow-violet-950/20 backdrop-blur-xl">
               <span className="h-2 w-2 animate-pulse rounded-full bg-[#a5f3fc]" />
@@ -603,7 +603,7 @@ export function HomeLanding({
                 <span className="ml-2" aria-hidden="true">↗</span>
               </Link>
             </div>
-            <div className="mt-10 grid max-w-lg grid-cols-3 gap-2 sm:gap-3">
+            <div className="mt-10 grid max-w-lg grid-cols-3 gap-2 sm:gap-3 relative z-10">
               {dict.hero.stats.map((stat) => (
                 <div key={stat.label} className="rounded-2xl border border-white/10 bg-white/[0.06] px-3 py-3 backdrop-blur-md sm:px-4">
                   <p className="text-lg font-extrabold sm:text-xl">{stat.value}</p>
@@ -613,7 +613,7 @@ export function HomeLanding({
             </div>
           </div>
 
-          <div className="hero-scene-shell pointer-events-none absolute -bottom-16 right-[-12%] z-0 h-[280px] w-full max-w-[480px] opacity-60 sm:-bottom-10 sm:right-0 sm:h-[370px] sm:w-[82%] lg:pointer-events-auto lg:relative lg:bottom-auto lg:right-auto lg:z-auto lg:mx-auto lg:h-[580px] lg:w-full lg:max-w-[680px] lg:opacity-100" aria-hidden="true">
+          <div className="hero-scene-shell relative z-10 mx-auto h-[260px] w-full max-w-[480px] sm:h-[340px] lg:mx-auto lg:h-[580px] lg:w-full lg:max-w-[680px]" aria-hidden="true">
             <div className="hero-scene absolute inset-0">
               <div className="hero-scene-glow absolute inset-[12%] rounded-full bg-violet-500/20 blur-[90px]" />
               <div className="hero-scene-photo absolute inset-[12%_2%_14%_4%] overflow-hidden rounded-[2rem] border border-white/15 shadow-[0_35px_90px_rgba(0,0,0,.4)]">
@@ -758,12 +758,14 @@ export function HomeLanding({
             >
               <span className="pointer-events-none absolute inset-0 z-0 bg-cover bg-center opacity-[.14] transition duration-500 group-hover:opacity-[.28]" style={{ backgroundImage: `url(https://images.unsplash.com/${directionPhotos[index % directionPhotos.length]}?auto=format&fit=crop&w=850&q=78)` }} />
               <span className="pointer-events-none absolute inset-0 z-0 bg-gradient-to-br from-[var(--card)] via-[var(--card)]/95 to-violet-100/40 dark:to-violet-950/50" />
-              <span className="absolute right-4 top-4 z-10 grid h-10 w-10 place-items-center rounded-2xl border border-violet-200/70 bg-white/80 text-lg text-violet-700 shadow-md transition-colors group-hover:bg-white">↗</span>
-              <div className="relative z-10">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-lg font-bold">{route.from}</span>
-                  <span className="text-[#7C3AED]">→</span>
-                  <span className="text-lg font-bold">{route.to}</span>
+              <div className="relative z-10 flex flex-col h-full">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0 pr-2">
+                    <span className="text-lg font-bold truncate">{route.from}</span>
+                    <span className="shrink-0 text-[#7C3AED]">→</span>
+                    <span className="text-lg font-bold truncate">{route.to}</span>
+                  </div>
+                  <span className="shrink-0 grid h-10 w-10 place-items-center rounded-2xl border border-violet-200/70 bg-white/80 text-lg text-violet-700 shadow-md transition-colors group-hover:bg-white">↗</span>
                 </div>
                 <div className="mt-4 flex items-center justify-between text-sm text-[var(--muted)]">
                   <span>{route.distanceKm} {dict.common.km} · {route.durationHours} {dict.common.hourShort}</span>
