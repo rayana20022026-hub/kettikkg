@@ -164,18 +164,20 @@ export default async function MyTicketsPage({
                     { type: "svg", width: 140, margin: 1 },
                   );
                   return (
-                    <TicketCard
-                      key={booking.id}
-                      locale={locale}
-                      code={booking.ticketCode}
-                      route={`${booking.trip.fromCity} → ${booking.trip.toCity}`}
-                      dateTime={`${booking.trip.date} · ${booking.trip.departureTime}`}
-                      car={booking.trip.driver.carModel}
-                      plate={booking.trip.driver.carNumber}
-                      phone={booking.trip.driver.phone}
-                      seats={seats}
-                      qrSvg={qrSvg}
-                    />
+                    <div key={booking.id} className="space-y-2">
+                      <TicketCard
+                        locale={locale}
+                        code={booking.ticketCode}
+                        route={`${booking.trip.fromCity} → ${booking.trip.toCity}`}
+                        dateTime={`${booking.trip.date} · ${booking.trip.departureTime}`}
+                        car={booking.trip.driver.carModel}
+                        plate={booking.trip.driver.carNumber}
+                        phone={booking.trip.driver.phone}
+                        seats={seats}
+                        qrSvg={qrSvg}
+                        receiptUrl={`/${locale}/tickets/${booking.id}/receipt`}
+                      />
+                    </div>
                   );
                 }
 
@@ -186,18 +188,20 @@ export default async function MyTicketsPage({
                     { type: "svg", width: 140, margin: 1 },
                   );
                   return (
-                    <TicketCard
-                      key={booking.id}
-                      locale={locale}
-                      code={booking.ticketCode}
-                      route={`${booking.trip.fromCity} → ${booking.trip.toCity}`}
-                      dateTime={`${booking.trip.date} · ${booking.trip.departureTime}`}
-                      car={booking.trip.driver.carModel}
-                      plate={booking.trip.driver.carNumber}
-                      phone={booking.trip.driver.phone}
-                      seats={seats}
-                      qrSvg={qrSvg}
-                    />
+                    <div key={booking.id} className="space-y-2">
+                      <TicketCard
+                        locale={locale}
+                        code={booking.ticketCode}
+                        route={`${booking.trip.fromCity} → ${booking.trip.toCity}`}
+                        dateTime={`${booking.trip.date} · ${booking.trip.departureTime}`}
+                        car={booking.trip.driver.carModel}
+                        plate={booking.trip.driver.carNumber}
+                        phone={booking.trip.driver.phone}
+                        seats={seats}
+                        qrSvg={qrSvg}
+                        receiptUrl={`/${locale}/tickets/${booking.id}/receipt`}
+                      />
+                    </div>
                   );
                 }
 

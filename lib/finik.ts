@@ -134,9 +134,9 @@ export async function createFinikPayment(data: CreatePaymentData): Promise<strin
     "http://localhost:3000"
   ).replace(/\/$/, "");
 
-  // Redirect back to my-tickets after payment
+  // Redirect to receipt page after booking payment, balance top-up goes back to create-trip
   const redirectUrl = data.bookingId
-    ? `${APP_URL}/${lang}/my-tickets?payment=success&bookingId=${data.bookingId}`
+    ? `${APP_URL}/${lang}/tickets/${data.bookingId}/receipt`
     : `${APP_URL}/${lang}/create-trip?payment=success`;
 
   const bodyObj = {

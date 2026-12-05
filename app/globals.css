@@ -1103,3 +1103,12 @@ body.modal-open {
   }
 
 }
+
+/* -- Print: show only the receipt card ----------------------- */
+@media print {
+  body > * { display: none !important; }
+  main { display: block !important; }
+  main > * { display: none !important; }
+  main > div > div:first-child { display: block !important; }
+  nav, header, footer, .scroll-to-top { display: none !important; }
+}

@@ -53,8 +53,12 @@ export async function POST(request: NextRequest) {
 
       const route = `${booking.trip.fromCity} → ${booking.trip.toCity}`;
 
+      // TEST MODE: when FINIK_TEST_AMOUNT is set, charge that amount instead
+      const testAmount = process.env.FINIK_TEST_AMOUNT ? parseInt(process.env.FINIK_TEST_AMOUNT, 10) : null;
+      const chargeAmount = testAmount && testAmount > 0 ? testAmount : booking.totalPrice;
+
       const paymentUrl = await createFinikPayment({
-        amount:    booking.totalPrice,
+        amount:    chargeAmount,
         workId:    bookingId,
         workTopic: `Оплата поездки ${route}`,
         userId:    session.userId,
@@ -71,7 +75,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({
         success:    true,
         paymentUrl,
-        amount:     booking.totalPrice,
+        amount:     chargeAmount,
         bookingId,
       });
     }
