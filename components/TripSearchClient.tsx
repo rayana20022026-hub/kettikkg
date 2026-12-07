@@ -512,12 +512,13 @@ export function TripSearchClient({
 
       {selected && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#120F1D]/70 p-4 pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur-sm"
+          className="fixed inset-0 z-50 overflow-y-auto bg-[#120F1D]/70 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           onClick={(e) => { if (e.target === e.currentTarget) closeBooking(); }}
         >
-          <div className="modal-3d-panel my-4 w-full max-w-lg rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-2xl">
+          <div className="flex min-h-full items-center justify-center p-4">
+          <div className="modal-3d-panel w-full max-w-lg rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-2xl">
             <div className="p-5">
             <div className="flex items-start justify-between">
               <div>
@@ -574,6 +575,7 @@ export function TripSearchClient({
               </div>
             )}
             </div>
+          </div>
           </div>
         </div>
       )}
