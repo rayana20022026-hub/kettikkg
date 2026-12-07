@@ -217,16 +217,6 @@ export function ReceiptClient(props: ReceiptClientProps) {
     try {
       const { jsPDF } = await import("jspdf");
 
-      // ── Generate QR as a data-URL PNG ──────────────────────────────────
-      let qrDataUrl = "";
-      try {
-        const QRCode = await import("qrcode");
-        qrDataUrl = await QRCode.toDataURL(
-          `GETTIK:${props.ticketCode}:${props.bookingId}:${props.bookingId}`,
-          { width: 160, margin: 1 },
-        );
-      } catch { /* skip QR if generation fails */ }
-
       // ── Page geometry (mm) ─────────────────────────────────────────────
       const W   = 100;   // card width  mm
       const doc = new jsPDF({ unit: "mm", format: [W, 230] });
@@ -305,27 +295,6 @@ export function ReceiptClient(props: ReceiptClientProps) {
       doc.setLineDashPattern([], 0);
       y += 5;
 
-      // ── QR code label ──────────────────────────────────────────────────
-      doc.setFontSize(6);
-      doc.setFont("helvetica", "bold");
-      doc.setTextColor(124, 58, 237);
-      doc.text(c.qrTitle.toUpperCase(), W / 2, y + 3, { align: "center" });
-      y += 7;
-
-      // ── QR image ───────────────────────────────────────────────────────
-      if (qrDataUrl) {
-        const qrSize = 32;
-        doc.addImage(qrDataUrl, "PNG", (W - qrSize) / 2, y, qrSize, qrSize);
-        y += qrSize + 3;
-      }
-
-      // ── QR hint ────────────────────────────────────────────────────────
-      doc.setFontSize(6);
-      doc.setFont("helvetica", "normal");
-      doc.setTextColor(156, 163, 175);
-      doc.text(c.qrHint, W / 2, y, { align: "center" });
-      y += 6;
-
       // ── Footer ─────────────────────────────────────────────────────────
       doc.setFillColor(249, 250, 251);
       doc.rect(0, y, W, 8, "F");
@@ -382,24 +351,6 @@ export function ReceiptClient(props: ReceiptClientProps) {
       resized.line(5, ry, W - 5, ry);
       resized.setLineDashPattern([], 0);
       ry += 5;
-
-      resized.setFontSize(6);
-      resized.setFont("helvetica", "bold");
-      resized.setTextColor(124, 58, 237);
-      resized.text(c.qrTitle.toUpperCase(), W / 2, ry + 3, { align: "center" });
-      ry += 7;
-
-      if (qrDataUrl) {
-        const qrSize = 32;
-        resized.addImage(qrDataUrl, "PNG", (W - qrSize) / 2, ry, qrSize, qrSize);
-        ry += qrSize + 3;
-      }
-
-      resized.setFontSize(6);
-      resized.setFont("helvetica", "normal");
-      resized.setTextColor(156, 163, 175);
-      resized.text(c.qrHint, W / 2, ry, { align: "center" });
-      ry += 6;
 
       resized.setFillColor(249, 250, 251);
       resized.rect(0, ry, W, 8, "F");
@@ -501,26 +452,8 @@ export function ReceiptClient(props: ReceiptClientProps) {
           ))}
         </div>
 
-        {/* Dashed separator */}
-        <div className="mx-6 my-1 border-t border-dashed border-[#D1D5DB]" />
-
-        {/* QR */}
-        <div className="flex flex-col items-center gap-2 px-6 py-5">
-          <p className="text-xs font-bold uppercase tracking-widest text-[#7C3AED]">{c.qrTitle}</p>
-          {qrSvg ? (
-            <div
-              className="rounded-xl border border-[#E5E7EB] p-3"
-              dangerouslySetInnerHTML={{ __html: qrSvg }}
-            />
-          ) : (
-            <div className="flex h-[180px] w-[180px] items-center justify-center rounded-xl border border-[#E5E7EB]">
-              <Spinner size={28} />
-            </div>
-          )}
-          <p className="text-xs text-[#9CA3AF]">{c.qrHint}</p>
-        </div>
-
         {/* Card footer */}
+        <div className="mx-6 mt-2 border-t border-dashed border-[#D1D5DB]" />
         <div className="bg-[#F9FAFB] px-6 py-3 text-center">
           <p className="text-[10px] text-[#9CA3AF]">{c.footer} · {props.ticketCode}</p>
         </div>
