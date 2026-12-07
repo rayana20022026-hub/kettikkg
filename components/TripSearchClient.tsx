@@ -512,12 +512,12 @@ export function TripSearchClient({
 
       {selected && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#120F1D]/70 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#120F1D]/70 p-4 pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           onClick={(e) => { if (e.target === e.currentTarget) closeBooking(); }}
         >
-          <div className="modal-3d-panel w-full max-w-lg rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-2xl max-h-[90vh] overflow-y-auto">
+          <div className="modal-3d-panel my-4 w-full max-w-lg rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-2xl">
             <div className="p-5">
             <div className="flex items-start justify-between">
               <div>
@@ -530,7 +530,7 @@ export function TripSearchClient({
               <button type="button" onClick={() => setType("PASSENGER")} className={`rounded-xl border px-3 py-2.5 text-sm font-bold ${type === "PASSENGER" ? "border-[#7C3AED] bg-[#EDE9FE] text-[#6D28D9]" : "border-[var(--border)]"}`}>{t.filter.passenger}</button>
               <button type="button" onClick={() => setType("PARCEL")} className={`rounded-xl border px-3 py-2.5 text-sm font-bold ${type === "PARCEL" ? "border-[#7C3AED] bg-[#EDE9FE] text-[#6D28D9]" : "border-[var(--border)]"}`}>{t.filter.parcel}</button>
             </div>
-            <div className="mt-4">
+            <div className="mt-4 max-h-[40vh] overflow-y-auto rounded-2xl">
               <SeatMap mode={selected.seatMap} occupied={selected.occupiedSeats} selected={selectedSeats} onToggle={toggleSeat} locale={locale} />
             </div>
             <div className="mt-4 flex items-center justify-between rounded-xl bg-[var(--soft)] p-4">
