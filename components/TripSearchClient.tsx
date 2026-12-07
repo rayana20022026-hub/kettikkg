@@ -276,7 +276,18 @@ export function TripSearchClient({
   function openBooking(trip: PublicTrip) {
     setSelected(trip);
     setSelectedSeats([]);
+    document.body.style.overflow = "hidden";
   }
+
+  function closeBooking() {
+    setSelected(null);
+    document.body.style.overflow = "";
+  }
+
+  // Restore scroll on unmount (e.g. navigation away while modal is open)
+  useEffect(() => {
+    return () => { document.body.style.overflow = ""; };
+  }, []);
 
   function submitLocalBooking(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -292,7 +303,7 @@ export function TripSearchClient({
       createdAt: new Date().toISOString(),
       demo: selected.id.startsWith("demo-") || selected.id.startsWith("local-") || !isAuthenticated,
     }]);
-    setSelected(null);
+    closeBooking();
     router.push(`/${locale}/my-tickets`);
   }
 
@@ -500,14 +511,20 @@ export function TripSearchClient({
       </section>
 
       {selected && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#120F1D]/70 p-4" role="dialog" aria-modal="true">
-          <div className="modal-3d-panel my-4 w-full max-w-lg rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-2xl">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#120F1D]/70 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => { if (e.target === e.currentTarget) closeBooking(); }}
+        >
+          <div className="modal-3d-panel w-full max-w-lg rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="p-5">
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-xs font-bold uppercase text-[#7C3AED]">{t.booking}</p>
                 <h3 className="mt-1 text-xl font-bold">{cityNames[selected.fromCity] || selected.fromCity} → {cityNames[selected.toCity] || selected.toCity}</h3>
               </div>
-              <button type="button" onClick={() => setSelected(null)} aria-label={t.close} title={t.close} className="h-9 w-9 rounded-full bg-[var(--soft)] text-xl">×</button>
+              <button type="button" onClick={closeBooking} aria-label={t.close} title={t.close} className="h-9 w-9 rounded-full bg-[var(--soft)] text-xl">×</button>
             </div>
             <div className="mt-4 grid grid-cols-2 gap-2">
               <button type="button" onClick={() => setType("PASSENGER")} className={`rounded-xl border px-3 py-2.5 text-sm font-bold ${type === "PASSENGER" ? "border-[#7C3AED] bg-[#EDE9FE] text-[#6D28D9]" : "border-[var(--border)]"}`}>{t.filter.passenger}</button>
@@ -556,6 +573,7 @@ export function TripSearchClient({
                 </a>
               </div>
             )}
+            </div>
           </div>
         </div>
       )}
