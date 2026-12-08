@@ -230,11 +230,6 @@ export function Header({ user = null }: { user?: UserInfo }) {
           {themeButton}
           {effectiveUser ? (
             <>
-              {effectiveUser.role === "DRIVER" && (
-                <span className="rounded-xl bg-[#0D9488]/10 px-3 py-2 text-xs font-bold text-[#0D9488]">
-                  {effectiveUser.balance} {dict.common.currency}
-                </span>
-              )}
               <a href={`/${locale}/profile`} className="rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-semibold text-[var(--foreground)]">
                 {t.profile}
               </a>

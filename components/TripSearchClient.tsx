@@ -518,23 +518,30 @@ export function TripSearchClient({
           onClick={(e) => { if (e.target === e.currentTarget) closeBooking(); }}
         >
           <div className="flex min-h-full items-center justify-center p-4">
-          <div className="modal-3d-panel w-full max-w-lg rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-2xl">
-            <div className="p-5">
+          <div className="modal-3d-panel flex w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-2xl" style={{ maxHeight: "min(90vh, 700px)" }}>
+            {/* ── Fixed header ── */}
+            <div className="shrink-0 p-5 pb-3">
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-xs font-bold uppercase text-[#7C3AED]">{t.booking}</p>
                 <h3 className="mt-1 text-xl font-bold">{cityNames[selected.fromCity] || selected.fromCity} → {cityNames[selected.toCity] || selected.toCity}</h3>
               </div>
-              <button type="button" onClick={closeBooking} aria-label={t.close} title={t.close} className="h-9 w-9 rounded-full bg-[var(--soft)] text-xl">×</button>
+              <button type="button" onClick={closeBooking} aria-label={t.close} title={t.close} className="h-9 w-9 shrink-0 rounded-full bg-[var(--soft)] text-xl">×</button>
             </div>
             <div className="mt-4 grid grid-cols-2 gap-2">
               <button type="button" onClick={() => setType("PASSENGER")} className={`rounded-xl border px-3 py-2.5 text-sm font-bold ${type === "PASSENGER" ? "border-[#7C3AED] bg-[#EDE9FE] text-[#6D28D9]" : "border-[var(--border)]"}`}>{t.filter.passenger}</button>
               <button type="button" onClick={() => setType("PARCEL")} className={`rounded-xl border px-3 py-2.5 text-sm font-bold ${type === "PARCEL" ? "border-[#7C3AED] bg-[#EDE9FE] text-[#6D28D9]" : "border-[var(--border)]"}`}>{t.filter.parcel}</button>
             </div>
-            <div className="mt-4 max-h-[40vh] overflow-y-auto rounded-2xl">
+            </div>
+
+            {/* ── Scrollable seat map ── */}
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-2">
               <SeatMap mode={selected.seatMap} occupied={selected.occupiedSeats} selected={selectedSeats} onToggle={toggleSeat} locale={locale} />
             </div>
-            <div className="mt-4 flex items-center justify-between rounded-xl bg-[var(--soft)] p-4">
+
+            {/* ── Fixed footer: summary + submit ── */}
+            <div className="shrink-0 px-5 pb-5 pt-3">
+            <div className="flex items-center justify-between rounded-xl bg-[var(--soft)] p-4">
               <div>
                 <p className="text-xs text-[var(--muted)]">{t.selectedSeats}</p>
                 <p className="font-bold">{selectedSeats.join(", ") || t.notSelected}</p>
